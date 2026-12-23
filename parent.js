@@ -1,5 +1,8 @@
 "use strict";
 
+const gate = { delay: null, gain: null, threshold: 0, lastLoud: 0, open: true };
+const GATE_HOLD_MS = 3000;
+
 const parent_ = {
   roomId: null,
   peer: null,
@@ -52,13 +55,54 @@ function openParentPeer() {
       if (call !== parent_.call || $("remote").srcObject === stream) return;
       $("remote").srcObject = stream;
       attachMeter(stream);
+      meterSource.connect(gate.delay);
       playRemote();
     });
     call.answer();
   });
 }
 
+// Sound is played through Web Audio so it can be gated. The short delay
+// keeps the onset of a cry from being cut off while the gate opens.
+function setupGate() {
+  gate.delay = audioContext.createDelay(1);
+  gate.delay.delayTime.value = 0.25;
+  gate.gain = audioContext.createGain();
+  gate.delay.connect(gate.gain).connect(audioContext.destination);
+
+  const slider = $("threshold");
+  try { slider.value = localStorage.getItem("babyphone-threshold") ?? 0; } catch { /* storage blocked */ }
+  const apply = () => {
+    slider.value = Math.min(slider.value, 95); // 100 would silence everything
+    gate.threshold = slider.value / 100;
+    gate.lastLoud = 0;
+    $("thresholdText").textContent = gate.threshold ? `${slider.value} %` : "immer an";
+    try { localStorage.setItem("babyphone-threshold", slider.value); } catch { /* storage blocked */ }
+  };
+  slider.oninput = apply;
+  apply();
+}
+
+function updateGate(level) {
+  if (level >= gate.threshold) gate.lastLoud = Date.now();
+  gate.open = age(gate.lastLoud) < GATE_HOLD_MS;
+  gate.gain.gain.setTargetAtTime(gate.open ? 1 : 0, audioContext.currentTime, 0.03);
+  $("gateLevel").classList.toggle("open", gate.open);
+  const text = !gate.threshold ? "Lautsprecher immer an. Zum Einstellen den Regler ziehen."
+    : gate.open ? "Lautsprecher an" : "Lautsprecher stumm, unter der Schwelle";
+  if ($("gateState").textContent !== text) $("gateState").textContent = text;
+}
+
+// CSS does the layout, because iPhones lack the Fullscreen API for normal elements.
+function setFullscreen(on) {
+  document.body.classList.toggle("fullscreen", on);
+  if (on) document.documentElement.requestFullscreen?.().catch(() => {});
+  else if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+}
+
 function playRemote() {
+  // Fall back to direct, ungated playback while Web Audio is not running.
+  $("remote").muted = audioContext.state === "running";
   $("remote").play().then(
     () => { $("unblock").hidden = true; },
     e => { if (e.name === "NotAllowedError") $("unblock").hidden = false; });
@@ -95,20 +139,27 @@ function beep() {
 function renderParent(alarm) {
   const p = parent_;
   const status = $("parentStatus");
+  let detail = "";
   if (isHealthy()) {
     setStatus(status, "Verbunden", "ok");
   } else if (alarm) {
     const microphoneProblem = age(p.lastAudio) < FRESH_MS && p.baby.microphone === false;
-    setStatus(status, microphoneProblem ? "Mikrofon am Baby-Handy ausgefallen!" : "Verbindung verloren! Verbinde neu …", "bad");
+    setStatus(status, microphoneProblem ? "Mikrofon ausgefallen" : "Verbindung verloren", "bad");
+    detail = microphoneProblem ? "Das Mikrofon am Baby-Handy liefert keinen Ton. Bitte dort nachsehen."
+      : "Kein Ton vom Baby-Handy. Die Verbindung wird neu aufgebaut.";
   } else if (!p.everConnected && age(p.startedAt) > 20000) {
-    setStatus(status, "Baby-Handy nicht gefunden. Läuft die Seite dort, und sind beide im selben WLAN (kein Gastnetz)?", "bad");
+    setStatus(status, "Nicht gefunden", "bad");
+    detail = "Ist die Seite auf dem Baby-Handy geöffnet, und sind beide im selben WLAN (kein Gastnetz)?";
   } else {
     setStatus(status, "Verbinde …");
   }
 
   const { battery, charging } = p.baby;
-  $("info").textContent = battery == null ? ""
-    : `Akku am Baby-Handy: ${Math.round(battery * 100)} %${charging ? " (lädt)" : battery < 0.2 ? " – bitte laden!" : ""}`;
+  $("info").hidden = battery == null;
+  $("info").classList.toggle("bad", battery != null && battery < 0.2 && !charging);
+  $("info").textContent = battery == null ? "" : `Akku ${Math.round(battery * 100)} %${charging ? ", lädt" : ""}`;
+  $("parentNotice").hidden = !detail;
+  $("parentDetail").textContent = detail;
   $("silence").hidden = !alarm || p.silenced;
 }
 
@@ -120,7 +171,8 @@ async function parentTick() {
 
   if (p.conn?.open) p.conn.send({ ping: true });
   if (p.peer) keepRegistered(p.peer);
-  if ($("remote").srcObject && $("remote").paused) playRemote();
+  const direct = !$("remote").muted;
+  if ($("remote").srcObject && ($("remote").paused || direct === (audioContext.state === "running"))) playRemote();
 
   if (isHealthy()) {
     p.everConnected = true;
@@ -134,6 +186,7 @@ async function parentTick() {
     && (age(p.lastAudio) > ALARM_AFTER_MS || age(p.lastMicrophone) > ALARM_AFTER_MS);
   if (alarm && !p.silenced) {
     $("dim").hidden = true;
+    if (document.body.classList.contains("fullscreen")) setFullscreen(false);
     beep();
   }
   renderParent(alarm);
@@ -146,7 +199,9 @@ function startParent(roomId) {
   parent_.startedAt = Date.now();
   unlockAudio();
   $("remote").play().catch(() => {}); // unlocks later playback on iOS
-  runMeter($("parentLevel"));
+  watchVideoSize($("remote"), $("parentStage"));
+  setupGate();
+  runMeter($("parentLevel"), updateGate);
   connectToBaby();
   parentTick();
   setInterval(parentTick, TICK_MS);
@@ -154,4 +209,9 @@ function startParent(roomId) {
   $("unblock").onclick = () => { unlockAudio(); playRemote(); };
   $("silence").onclick = () => { parent_.silenced = true; $("silence").hidden = true; };
   $("testAlarm").onclick = beep;
+  $("fullscreen").onclick = () => setFullscreen(true);
+  $("remote").onclick = () => setFullscreen(!document.body.classList.contains("fullscreen"));
+  document.addEventListener("fullscreenchange", () => { // e.g. Android back gesture
+    if (!document.fullscreenElement) setFullscreen(false);
+  });
 }

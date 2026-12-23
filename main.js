@@ -18,6 +18,7 @@
   $("startBaby").onclick = startBaby;
   $("leaveJoin").onclick = () => { location.hash = ""; };
 
-  for (const id of ["babyDim", "parentDim"]) $(id).onclick = () => { $("dim").hidden = false; };
+  for (const id of ["babyDim", "parentDim"]) $(id).onclick = () => { updateClock(); $("dim").hidden = false; };
+  setInterval(updateClock, 5000);
   $("dim").onclick = () => { $("dim").hidden = true; };
 })();

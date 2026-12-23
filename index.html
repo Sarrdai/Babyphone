@@ -3,59 +3,122 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#10141c">
+  <meta name="theme-color" content="#121016">
   <meta name="referrer" content="no-referrer">
   <title>Babyphone</title>
-  <link rel="icon" href="data:,">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/icon-180.png">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <main id="home" class="screen">
+  <svg hidden>
+    <defs>
+      <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.2A8.2 8.2 0 0 1 9.8 4a8.2 8.2 0 1 0 10.2 10.2Z"/></symbol>
+      <symbol id="i-flip" viewBox="0 0 24 24"><path d="M4 11a8 8 0 0 1 14-4.5L20 9M20 4v5h-5M20 13a8 8 0 0 1-14 4.5L4 15M4 20v-5h5"/></symbol>
+      <symbol id="i-video" viewBox="0 0 24 24"><rect x="3" y="6" width="12.5" height="12" rx="3"/><path d="m15.5 11 5.5-3.2v8.4L15.5 13"/></symbol>
+      <symbol id="i-video-off" viewBox="0 0 24 24"><path d="M10 6h2.5a3 3 0 0 1 3 3v2l5.5-3.2v8.4l-3-1.7M15 17.3a3 3 0 0 1-2.5.7H6a3 3 0 0 1-3-3V9a3 3 0 0 1 2.5-3M3.5 3.5l17 17"/></symbol>
+      <symbol id="i-share" viewBox="0 0 24 24"><path d="M12 15V3.5M8 7l4-3.8L16 7M6 11H5v9h14v-9h-1"/></symbol>
+      <symbol id="i-expand" viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></symbol>
+      <symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 10a6 6 0 1 1 12 0c0 4.5 1.8 5.5 1.8 7H4.2C4.2 15.5 6 14.5 6 10ZM10 20.2a2.2 2.2 0 0 0 4 0"/></symbol>
+      <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3L20 9M20 4v5h-5"/></symbol>
+      <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
+      <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    </defs>
+  </svg>
+
+  <main id="home" class="screen intro">
+    <div class="hero" aria-hidden="true"><svg><use href="#i-moon"/></svg></div>
     <h1>Babyphone</h1>
-    <p>Beide Handys müssen im selben WLAN sein. Dieses Handy ist …</p>
-    <button id="startBaby" class="primary">Beim Baby (Sender)</button>
-    <p class="hint">Für das Eltern-Handy: Hier zuerst „Beim Baby“ starten und dann den QR-Code mit der Kamera des Eltern-Handys scannen.</p>
+    <p class="lead">Ton und Bild direkt von Handy zu Handy, im selben WLAN.</p>
+    <ol class="steps">
+      <li>Dieses Handy beim Baby aufstellen und starten.</li>
+      <li>QR-Code mit der Kamera des Eltern-Handys scannen.</li>
+      <li>Beide Handys ans Ladekabel hängen.</li>
+    </ol>
+    <button id="startBaby" class="filled large">Beim Baby starten</button>
   </main>
 
-  <main id="join" class="screen" hidden>
+  <main id="join" class="screen intro" hidden>
+    <div class="hero" aria-hidden="true"><svg><use href="#i-moon"/></svg></div>
     <h1>Eltern-Handy</h1>
-    <p>Lautstärke aufdrehen und das Handy ans Ladekabel hängen.</p>
-    <button id="startParent" class="primary">Verbinden</button>
-    <button id="leaveJoin">Dieses Handy ist doch beim Baby</button>
+    <p class="lead">Lautstärke aufdrehen und das Handy ans Ladekabel hängen.</p>
+    <span class="spacer"></span>
+    <button id="startParent" class="filled large">Verbinden</button>
+    <button id="leaveJoin" class="plain">Dieses Handy ist doch beim Baby</button>
   </main>
 
-  <main id="baby" class="screen" hidden>
-    <p id="babyStatus" class="status" role="status"></p>
-    <video id="preview" autoplay muted playsinline></video>
-    <div class="meter"><div id="babyLevel"></div></div>
-    <div class="row">
-      <button id="switchCamera">Kamera wechseln</button>
-      <button id="toggleVideo">Video aus</button>
+  <main id="baby" class="screen monitor" hidden>
+    <div class="stage" id="babyStage">
+      <div class="orb" aria-hidden="true"><svg><use href="#i-moon"/></svg></div>
+      <video id="preview" autoplay muted playsinline></video>
+      <div class="overlay"><p id="babyStatus" class="chip" role="status"></p></div>
     </div>
-    <div id="qr" role="img" aria-label="QR-Code zum Verbinden"></div>
-    <p class="hint">Mit der Kamera des Eltern-Handys scannen. Mehrere Empfänger sind möglich.</p>
-    <div class="row">
-      <button id="share">Link teilen</button>
-      <button id="babyDim" class="primary">Bildschirm abdunkeln</button>
+    <div class="panel">
+      <p id="babyDetail" class="notice" hidden></p>
+      <details id="pairing" class="card" open>
+        <summary><svg class="icon"><use href="#i-plus"/></svg><span>Eltern-Handy verbinden</span><svg class="icon chevron"><use href="#i-chevron"/></svg></summary>
+        <div id="qr" role="img" aria-label="QR-Code zum Verbinden"></div>
+        <p class="hint">Mit der Kamera-App scannen. Mehrere Empfänger sind möglich.</p>
+        <div class="row">
+          <button id="share" class="tonal"><svg class="icon"><use href="#i-share"/></svg><span>Link teilen</span></button>
+          <button id="newRoom" class="tonal"><svg class="icon"><use href="#i-refresh"/></svg><span>Neuer Code</span></button>
+        </div>
+      </details>
+      <section class="card">
+        <h2>Mikrofon</h2>
+        <div class="level open"><div class="track"><div id="babyLevel"></div></div></div>
+      </section>
     </div>
-    <button id="newRoom">Neuen Code erzeugen</button>
+    <nav class="dock" aria-label="Steuerung">
+      <button id="switchCamera"><i><svg class="icon"><use href="#i-flip"/></svg></i><span>Kamera wechseln</span></button>
+      <button id="toggleVideo"><i><svg class="icon"><use href="#i-video"/></svg></i><span>Video aus</span></button>
+      <button id="babyDim" class="accent"><i><svg class="icon"><use href="#i-moon"/></svg></i><span>Abdunkeln</span></button>
+    </nav>
   </main>
 
-  <main id="parent" class="screen" hidden>
-    <p id="parentStatus" class="status" role="status"></p>
-    <video id="remote" autoplay playsinline></video>
-    <button id="unblock" class="primary" hidden>Antippen, um den Ton einzuschalten</button>
-    <div class="meter"><div id="parentLevel"></div></div>
-    <p id="info" class="hint"></p>
-    <button id="silence" class="danger" hidden>Alarm stummschalten</button>
-    <div class="row">
-      <button id="testAlarm">Alarm testen</button>
-      <button id="parentDim" class="primary">Bildschirm abdunkeln</button>
+  <main id="parent" class="screen monitor" hidden>
+    <div class="stage no-video" id="parentStage">
+      <div class="orb" aria-hidden="true"><svg><use href="#i-moon"/></svg></div>
+      <video id="remote" autoplay playsinline></video>
+      <div class="overlay">
+        <p id="parentStatus" class="chip" role="status"></p>
+        <p id="info" class="chip battery" hidden></p>
+      </div>
+      <button id="unblock" class="filled" hidden>Ton einschalten</button>
     </div>
+    <div class="panel">
+      <div id="parentNotice" class="notice" hidden>
+        <p id="parentDetail"></p>
+        <button id="silence" hidden>Alarm stummschalten</button>
+      </div>
+      <section class="card">
+        <div class="card-head"><h2><label for="threshold">Ton erst ab Lautstärke</label></h2><output id="thresholdText"></output></div>
+        <div class="level" id="gateLevel">
+          <div class="track"><div id="parentLevel"></div></div>
+          <input id="threshold" type="range" min="0" max="100" step="1" value="0" aria-describedby="gateState">
+        </div>
+        <p id="gateState" class="hint"></p>
+      </section>
+    </div>
+    <nav class="dock" aria-label="Steuerung">
+      <button id="fullscreen"><i><svg class="icon"><use href="#i-expand"/></svg></i><span>Vollbild</span></button>
+      <button id="testAlarm"><i><svg class="icon"><use href="#i-bell"/></svg></i><span>Alarm testen</span></button>
+      <button id="parentDim" class="accent"><i><svg class="icon"><use href="#i-moon"/></svg></i><span>Abdunkeln</span></button>
+    </nav>
   </main>
 
-  <p id="wakeWarning" class="warning" hidden>Der Bildschirm kann nicht automatisch wach gehalten werden. Bitte die automatische Sperre in den Einstellungen ausschalten.</p>
-  <div id="dim" hidden><span id="dimText"></span></div>
+  <p id="wakeWarning" class="screen-note" hidden>Der Bildschirm bleibt nicht von selbst an. Bitte die automatische Sperre in den Einstellungen ausschalten.</p>
+
+  <dialog id="confirmNewRoom">
+    <form method="dialog">
+      <h2>Neuen Code erzeugen?</h2>
+      <p>Alle Eltern-Handys werden getrennt und müssen den neuen Code scannen.</p>
+      <div class="row"><button class="plain" value="cancel">Abbrechen</button><button class="filled" value="ok">Erzeugen</button></div>
+    </form>
+  </dialog>
+
+  <div id="dim" hidden><div id="dimContent"><time id="dimClock"></time><p id="dimText"></p><p class="dim-hint">Tippen zum Aufwecken</p></div></div>
 
   <script src="vendor/peerjs.min.js"></script>
   <script src="vendor/qrcode.js"></script>

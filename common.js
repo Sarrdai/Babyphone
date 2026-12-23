@@ -44,8 +44,33 @@ function keepRegistered(peer) {
 
 function setStatus(element, text, kind = "") {
   if (element.textContent !== text) element.textContent = text;
-  element.className = `status ${kind}`;
+  element.className = `chip ${kind}`;
   $("dimText").textContent = text;
+  $("dimText").className = kind;
+}
+
+function setLabel(button, text) {
+  button.querySelector("span").textContent = text;
+}
+
+// Fits the stage to the video, within limits that leave room for the controls.
+function watchVideoSize(video, stage) {
+  const update = () => {
+    const { videoWidth: w, videoHeight: h } = video;
+    stage.classList.toggle("no-video", !w);
+    stage.style.aspectRatio = w ? Math.min(16 / 9, Math.max(4 / 5, w / h)) : "";
+  };
+  for (const event of ["resize", "loadedmetadata", "emptied"]) video.addEventListener(event, update);
+  update();
+}
+
+// ---- Night screen ----
+function updateClock() {
+  const now = new Date();
+  $("dimClock").textContent = now.toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" });
+  // Drift a little every minute to avoid OLED burn-in.
+  const minute = now.getMinutes();
+  $("dimContent").style.transform = `translate(${(minute % 5 - 2) * 8}px, ${(minute % 7 - 3) * 14}px)`;
 }
 
 // ---- Screen ----
@@ -75,18 +100,22 @@ function attachMeter(stream) {
   meterSource = audioContext.createMediaStreamSource(stream);
   if (!meterAnalyser) {
     meterAnalyser = audioContext.createAnalyser();
-    meterAnalyser.fftSize = 1024;
+    meterAnalyser.fftSize = 8192; // longer than the polling interval, so no sound is missed
   }
   meterSource.connect(meterAnalyser);
 }
 
-function runMeter(bar) {
-  const samples = new Uint8Array(1024);
+// Reports the level as 0..1, mapped from -55..-5 dBFS.
+function runMeter(bar, onLevel) {
+  const samples = new Float32Array(8192);
   setInterval(() => {
     if (!meterAnalyser) return;
-    meterAnalyser.getByteTimeDomainData(samples);
-    const rms = Math.sqrt(samples.reduce((sum, v) => sum + ((v - 128) / 128) ** 2, 0) / samples.length);
+    meterAnalyser.getFloatTimeDomainData(samples);
+    const rms = Math.sqrt(samples.reduce((sum, v) => sum + v * v, 0) / samples.length);
     const db = 20 * Math.log10(rms + 1e-5);
-    bar.style.transform = `scaleX(${Math.min(1, Math.max(0, (db + 55) / 50))})`;
+    const level = Math.min(1, Math.max(0, (db + 55) / 50));
+    bar.style.transform = `scaleX(${level})`;
+    document.body.style.setProperty("--level", level.toFixed(2));
+    onLevel?.(level);
   }, 100);
 }
