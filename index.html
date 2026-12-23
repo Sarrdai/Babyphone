@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#10141c">
+  <meta name="referrer" content="no-referrer">
+  <title>Babyphone</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main id="home" class="screen">
+    <h1>Babyphone</h1>
+    <p>Beide Handys müssen im selben WLAN sein. Dieses Handy ist …</p>
+    <button id="startBaby" class="primary">Beim Baby (Sender)</button>
+    <p class="hint">Für das Eltern-Handy: Hier zuerst „Beim Baby“ starten und dann den QR-Code mit der Kamera des Eltern-Handys scannen.</p>
+  </main>
+
+  <main id="join" class="screen" hidden>
+    <h1>Eltern-Handy</h1>
+    <p>Lautstärke aufdrehen und das Handy ans Ladekabel hängen.</p>
+    <button id="startParent" class="primary">Verbinden</button>
+    <button id="leaveJoin">Dieses Handy ist doch beim Baby</button>
+  </main>
+
+  <main id="baby" class="screen" hidden>
+    <p id="babyStatus" class="status" role="status"></p>
+    <video id="preview" autoplay muted playsinline></video>
+    <div class="meter"><div id="babyLevel"></div></div>
+    <div class="row">
+      <button id="switchCamera">Kamera wechseln</button>
+      <button id="toggleVideo">Video aus</button>
+    </div>
+    <div id="qr" role="img" aria-label="QR-Code zum Verbinden"></div>
+    <p class="hint">Mit der Kamera des Eltern-Handys scannen. Mehrere Empfänger sind möglich.</p>
+    <div class="row">
+      <button id="share">Link teilen</button>
+      <button id="babyDim" class="primary">Bildschirm abdunkeln</button>
+    </div>
+    <button id="newRoom">Neuen Code erzeugen</button>
+  </main>
+
+  <main id="parent" class="screen" hidden>
+    <p id="parentStatus" class="status" role="status"></p>
+    <video id="remote" autoplay playsinline></video>
+    <button id="unblock" class="primary" hidden>Antippen, um den Ton einzuschalten</button>
+    <div class="meter"><div id="parentLevel"></div></div>
+    <p id="info" class="hint"></p>
+    <button id="silence" class="danger" hidden>Alarm stummschalten</button>
+    <div class="row">
+      <button id="testAlarm">Alarm testen</button>
+      <button id="parentDim" class="primary">Bildschirm abdunkeln</button>
+    </div>
+  </main>
+
+  <p id="wakeWarning" class="warning" hidden>Der Bildschirm kann nicht automatisch wach gehalten werden. Bitte die automatische Sperre in den Einstellungen ausschalten.</p>
+  <div id="dim" hidden><span id="dimText"></span></div>
+
+  <script src="vendor/peerjs.min.js"></script>
+  <script src="vendor/qrcode.js"></script>
+  <script src="common.js"></script>
+  <script src="baby.js"></script>
+  <script src="parent.js"></script>
+  <script src="main.js"></script>
+</body>
+</html>
