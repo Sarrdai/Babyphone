@@ -99,11 +99,18 @@ const microphoneOk = () => {
   return Boolean(track && track.readyState === "live" && !track.muted);
 };
 
+// Browsers that hide the battery state report "100 %, charging" as the spec default.
+// It cannot be told apart from a truly full battery, so it counts as unknown.
+function batteryState() {
+  const { level = null, charging = null } = baby.battery ?? {};
+  return level === 1 && charging ? { battery: null, charging: null } : { battery: level, charging };
+}
+
 function babyTick() {
   const microphone = microphoneOk();
   baby.receivers.forEach((receiver, conn) => {
     if (Date.now() - receiver.lastSeen > RECEIVER_TIMEOUT_MS) return dropReceiver(conn);
-    if (conn.open) conn.send({ microphone, battery: baby.battery?.level ?? null, charging: baby.battery?.charging ?? null });
+    if (conn.open) conn.send({ microphone, ...batteryState() });
   });
 
   const count = baby.receivers.size;
