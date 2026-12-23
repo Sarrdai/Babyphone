@@ -157,7 +157,7 @@ function renderParent(alarm) {
   const { battery, charging } = p.baby;
   $("info").hidden = battery == null;
   $("info").classList.toggle("bad", battery != null && battery < 0.2 && !charging);
-  $("info").textContent = battery == null ? "" : `Akku ${Math.round(battery * 100)} %${charging ? ", lädt" : ""}`;
+  $("info").textContent = battery == null ? "" : `Baby-Akku ${Math.round(battery * 100)} %${charging ? ", lädt" : ""}`;
   $("parentNotice").hidden = !detail;
   $("parentDetail").textContent = detail;
   $("silence").hidden = !alarm || p.silenced;
