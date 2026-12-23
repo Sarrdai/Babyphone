@@ -8,6 +8,7 @@ const baby = {
   wantVideo: true,
   busy: false,
   battery: null,
+  hadReceivers: false,
 };
 const RECEIVER_TIMEOUT_MS = 20000;
 
@@ -50,7 +51,6 @@ async function restartMedia() {
     baby.stream = null;
     baby.stream = await captureMedia();
     $("preview").srcObject = baby.stream;
-    $("preview").hidden = !baby.stream.getVideoTracks().length;
     attachMeter(baby.stream);
     baby.receivers.forEach((_, conn) => callReceiver(conn));
   } catch (e) {
@@ -107,10 +107,17 @@ function babyTick() {
   });
 
   const count = baby.receivers.size;
-  if (!microphone) setStatus($("babyStatus"), "Mikrofon nicht verfügbar. Bitte den Zugriff erlauben.", "bad");
+  // Show the QR code only while it is needed, but let the user reopen it.
+  if (Boolean(count) !== baby.hadReceivers) $("pairing").open = !count;
+  baby.hadReceivers = Boolean(count);
+
+  const missing = !microphone && !baby.busy;
+  $("babyDetail").hidden = !missing;
+  $("babyDetail").textContent = missing ? "Bitte den Zugriff auf das Mikrofon in den Browser-Einstellungen erlauben und die Seite neu laden." : "";
+  if (missing) setStatus($("babyStatus"), "Mikrofon nicht verfügbar", "bad");
   else if (count) setStatus($("babyStatus"), `Sendet an ${count} Empfänger`, "ok");
-  else if (baby.peer.open) setStatus($("babyStatus"), "Bereit. Warte auf Eltern-Handy …");
-  else setStatus($("babyStatus"), "Verbinde mit dem Vermittlungsserver …");
+  else if (baby.peer.open) setStatus($("babyStatus"), "Warte auf Eltern-Handy");
+  else setStatus($("babyStatus"), "Verbinde …");
 }
 
 async function startBaby() {
@@ -119,6 +126,7 @@ async function startBaby() {
   unlockAudio();
   keepAwake();
   runMeter($("babyLevel"));
+  watchVideoSize($("preview"), $("babyStage"));
 
   const room = loadRoom();
   const link = `${location.origin}${location.pathname}#${room.id}`;
@@ -147,7 +155,8 @@ async function startBaby() {
   };
   $("toggleVideo").onclick = () => {
     baby.wantVideo = !baby.wantVideo;
-    $("toggleVideo").textContent = baby.wantVideo ? "Video aus" : "Video an";
+    setLabel($("toggleVideo"), baby.wantVideo ? "Video aus" : "Video an");
+    $("toggleVideo").querySelector("use").setAttribute("href", baby.wantVideo ? "#i-video" : "#i-video-off");
     $("switchCamera").disabled = !baby.wantVideo;
     restartMedia();
   };
@@ -155,11 +164,13 @@ async function startBaby() {
     try {
       if (navigator.share) return await navigator.share({ title: "Babyphone", url: link });
       await navigator.clipboard.writeText(link);
-      $("share").textContent = "Link kopiert";
+      setLabel($("share"), "Link kopiert");
     } catch { /* share sheet dismissed */ }
   };
-  $("newRoom").onclick = () => {
-    if (!confirm("Alle Empfänger werden getrennt und müssen neu scannen. Fortfahren?")) return;
+  const dialog = $("confirmNewRoom");
+  $("newRoom").onclick = () => { dialog.returnValue = ""; dialog.showModal(); };
+  dialog.onclose = () => {
+    if (dialog.returnValue !== "ok") return;
     localStorage.removeItem("babyphone-room");
     location.reload();
   };
