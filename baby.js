@@ -52,6 +52,7 @@ async function restartMedia() {
     baby.stream = await captureMedia();
     $("preview").srcObject = baby.stream;
     attachMeter(baby.stream);
+    applyBoost();
     baby.receivers.forEach((_, conn) => callReceiver(conn));
   } catch (e) {
     console.error(e);
@@ -65,7 +66,7 @@ function callReceiver(conn) {
   const receiver = baby.receivers.get(conn);
   if (!receiver || !baby.stream || !conn.open) return;
   receiver.call?.close();
-  receiver.call = baby.peer.call(conn.peer, baby.stream);
+  receiver.call = baby.peer.call(conn.peer, outgoingStream());
 }
 
 function dropReceiver(conn) {
@@ -84,9 +85,11 @@ function openBabyPeer(room) {
       callReceiver(conn);
       babyTick();
     });
-    conn.on("data", () => {
+    conn.on("data", message => {
       const receiver = baby.receivers.get(conn);
-      if (receiver) receiver.lastSeen = Date.now();
+      if (!receiver) return;
+      receiver.lastSeen = Date.now();
+      if (message?.night) changeNight(message.night);
     });
     conn.on("close", () => { dropReceiver(conn); babyTick(); });
     conn.on("error", () => dropReceiver(conn));
@@ -108,9 +111,11 @@ function batteryState() {
 
 function babyTick() {
   const microphone = microphoneOk();
+  const nightNow = nightState();
+  renderNight(nightNow, true);
   baby.receivers.forEach((receiver, conn) => {
     if (Date.now() - receiver.lastSeen > RECEIVER_TIMEOUT_MS) return dropReceiver(conn);
-    if (conn.open) conn.send({ microphone, ...batteryState() });
+    if (conn.open) conn.send({ microphone, ...batteryState(), night: nightNow });
   });
 
   const count = baby.receivers.size;
@@ -133,6 +138,8 @@ async function startBaby() {
   unlockAudio();
   keepAwake();
   runMeter($("babyLevel"));
+  setupNightControls($("babyPanel"), changeNight);
+  $("light").onclick = () => changeNight({ light: "off" });
   watchVideoSize($("preview"), $("babyStage"));
 
   const room = loadRoom();
@@ -153,14 +160,17 @@ async function startBaby() {
     else keepRegistered(baby.peer);
     // The OS may end capture, e.g. after a phone call.
     if (document.visibilityState === "visible" && (!baby.stream || baby.stream.getTracks().some(t => t.readyState === "ended"))) restartMedia();
+    tuneCamera();
     babyTick();
   }, 2 * TICK_MS);
 
   $("switchCamera").onclick = () => {
+    night.torch = false; // must not come back on by surprise later
     baby.facingMode = baby.facingMode === "user" ? "environment" : "user";
     restartMedia();
   };
   $("toggleVideo").onclick = () => {
+    night.torch = false;
     baby.wantVideo = !baby.wantVideo;
     setLabel($("toggleVideo"), baby.wantVideo ? "Video aus" : "Video an");
     $("toggleVideo").querySelector("use").setAttribute("href", baby.wantVideo ? "#i-video" : "#i-video-off");

@@ -18,7 +18,15 @@
   $("startBaby").onclick = startBaby;
   $("leaveJoin").onclick = () => { location.hash = ""; };
 
-  for (const id of ["babyDim", "parentDim"]) $(id).onclick = () => { updateClock(); $("dim").hidden = false; };
+  for (const id of ["babyDim", "parentDim"]) $(id).onclick = () => {
+    updateClock();
+    $("dim").hidden = false;
+    // Needs a tap on this device; also lets the screen light cover the browser bars.
+    document.documentElement.requestFullscreen?.().catch(() => {});
+  };
   setInterval(updateClock, 5000);
-  $("dim").onclick = () => { $("dim").hidden = true; };
+  $("dim").onclick = () => {
+    $("dim").hidden = true;
+    if (document.fullscreenElement && !document.body.classList.contains("fullscreen")) document.exitFullscreen().catch(() => {});
+  };
 })();
