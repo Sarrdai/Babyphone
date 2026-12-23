@@ -75,18 +75,21 @@ function attachMeter(stream) {
   meterSource = audioContext.createMediaStreamSource(stream);
   if (!meterAnalyser) {
     meterAnalyser = audioContext.createAnalyser();
-    meterAnalyser.fftSize = 1024;
+    meterAnalyser.fftSize = 8192; // longer than the polling interval, so no sound is missed
   }
   meterSource.connect(meterAnalyser);
 }
 
-function runMeter(bar) {
-  const samples = new Uint8Array(1024);
+// Reports the level as 0..1, mapped from -55..-5 dBFS.
+function runMeter(bar, onLevel) {
+  const samples = new Float32Array(8192);
   setInterval(() => {
     if (!meterAnalyser) return;
-    meterAnalyser.getByteTimeDomainData(samples);
-    const rms = Math.sqrt(samples.reduce((sum, v) => sum + ((v - 128) / 128) ** 2, 0) / samples.length);
+    meterAnalyser.getFloatTimeDomainData(samples);
+    const rms = Math.sqrt(samples.reduce((sum, v) => sum + v * v, 0) / samples.length);
     const db = 20 * Math.log10(rms + 1e-5);
-    bar.style.transform = `scaleX(${Math.min(1, Math.max(0, (db + 55) / 50))})`;
+    const level = Math.min(1, Math.max(0, (db + 55) / 50));
+    bar.style.transform = `scaleX(${level})`;
+    onLevel?.(level);
   }, 100);
 }

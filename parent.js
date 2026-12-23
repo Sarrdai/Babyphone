@@ -1,5 +1,8 @@
 "use strict";
 
+const gate = { delay: null, gain: null, threshold: 0, lastLoud: 0, open: true };
+const GATE_HOLD_MS = 3000;
+
 const parent_ = {
   roomId: null,
   peer: null,
@@ -52,13 +55,52 @@ function openParentPeer() {
       if (call !== parent_.call || $("remote").srcObject === stream) return;
       $("remote").srcObject = stream;
       attachMeter(stream);
+      meterSource.connect(gate.delay);
       playRemote();
     });
     call.answer();
   });
 }
 
+// Sound is played through Web Audio so it can be gated. The short delay
+// keeps the onset of a cry from being cut off while the gate opens.
+function setupGate() {
+  gate.delay = audioContext.createDelay(1);
+  gate.delay.delayTime.value = 0.25;
+  gate.gain = audioContext.createGain();
+  gate.delay.connect(gate.gain).connect(audioContext.destination);
+
+  const slider = $("threshold");
+  try { slider.value = localStorage.getItem("babyphone-threshold") ?? 0; } catch { /* storage blocked */ }
+  const apply = () => {
+    gate.threshold = slider.value / 100;
+    gate.lastLoud = 0;
+    $("thresholdText").textContent = gate.threshold ? `${slider.value} %` : "immer an";
+    $("thresholdMark").style.left = `${slider.value}%`;
+    $("thresholdMark").hidden = !gate.threshold;
+    try { localStorage.setItem("babyphone-threshold", slider.value); } catch { /* storage blocked */ }
+  };
+  slider.oninput = apply;
+  apply();
+}
+
+function updateGate(level) {
+  if (level >= gate.threshold) gate.lastLoud = Date.now();
+  gate.open = age(gate.lastLoud) < GATE_HOLD_MS;
+  gate.gain.gain.setTargetAtTime(gate.open ? 1 : 0, audioContext.currentTime, 0.03);
+  $("gateState").textContent = !gate.threshold ? "" : gate.open ? "Lautsprecher an" : "Lautsprecher stumm (unter der Schwelle)";
+}
+
+// CSS does the layout, because iPhones lack the Fullscreen API for normal elements.
+function setFullscreen(on) {
+  document.body.classList.toggle("fullscreen", on);
+  if (on) document.documentElement.requestFullscreen?.().catch(() => {});
+  else if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+}
+
 function playRemote() {
+  // Fall back to direct, ungated playback while Web Audio is not running.
+  $("remote").muted = audioContext.state === "running";
   $("remote").play().then(
     () => { $("unblock").hidden = true; },
     e => { if (e.name === "NotAllowedError") $("unblock").hidden = false; });
@@ -120,7 +162,8 @@ async function parentTick() {
 
   if (p.conn?.open) p.conn.send({ ping: true });
   if (p.peer) keepRegistered(p.peer);
-  if ($("remote").srcObject && $("remote").paused) playRemote();
+  const direct = !$("remote").muted;
+  if ($("remote").srcObject && ($("remote").paused || direct === (audioContext.state === "running"))) playRemote();
 
   if (isHealthy()) {
     p.everConnected = true;
@@ -134,6 +177,7 @@ async function parentTick() {
     && (age(p.lastAudio) > ALARM_AFTER_MS || age(p.lastMicrophone) > ALARM_AFTER_MS);
   if (alarm && !p.silenced) {
     $("dim").hidden = true;
+    if (document.body.classList.contains("fullscreen")) setFullscreen(false);
     beep();
   }
   renderParent(alarm);
@@ -146,7 +190,8 @@ function startParent(roomId) {
   parent_.startedAt = Date.now();
   unlockAudio();
   $("remote").play().catch(() => {}); // unlocks later playback on iOS
-  runMeter($("parentLevel"));
+  setupGate();
+  runMeter($("parentLevel"), updateGate);
   connectToBaby();
   parentTick();
   setInterval(parentTick, TICK_MS);
@@ -154,4 +199,9 @@ function startParent(roomId) {
   $("unblock").onclick = () => { unlockAudio(); playRemote(); };
   $("silence").onclick = () => { parent_.silenced = true; $("silence").hidden = true; };
   $("testAlarm").onclick = beep;
+  $("fullscreen").onclick = () => setFullscreen(true);
+  $("remote").onclick = () => setFullscreen(!document.body.classList.contains("fullscreen"));
+  document.addEventListener("fullscreenchange", () => { // e.g. Android back gesture
+    if (!document.fullscreenElement) setFullscreen(false);
+  });
 }

@@ -45,9 +45,13 @@
     <p id="parentStatus" class="status" role="status"></p>
     <video id="remote" autoplay playsinline></video>
     <button id="unblock" class="primary" hidden>Antippen, um den Ton einzuschalten</button>
-    <div class="meter"><div id="parentLevel"></div></div>
+    <div class="meter"><div id="parentLevel"></div><i id="thresholdMark"></i></div>
+    <label for="threshold">Ton erst ab Lautstärke: <output id="thresholdText"></output></label>
+    <input id="threshold" type="range" min="0" max="95" step="1" value="0">
+    <p id="gateState" class="hint"></p>
     <p id="info" class="hint"></p>
     <button id="silence" class="danger" hidden>Alarm stummschalten</button>
+    <button id="fullscreen">Vollbild</button>
     <div class="row">
       <button id="testAlarm">Alarm testen</button>
       <button id="parentDim" class="primary">Bildschirm abdunkeln</button>
