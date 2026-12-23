@@ -82,7 +82,7 @@ output { color: var(--accent); font-weight: 600; font-variant-numeric: tabular-n
   position: relative; overflow: hidden; display: grid; place-items: center;
   width: 100%; aspect-ratio: 4 / 3; max-height: 56dvh; background: #000; border-radius: 1.75rem;
 }
-.stage video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+.stage video, .stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
 .stage.no-video { background: var(--surface); }
 .stage.no-video video { opacity: 0; }
 .orb {
@@ -137,6 +137,38 @@ output { color: var(--accent); font-weight: 600; font-variant-numeric: tabular-n
 .level input::-moz-range-thumb {
   width: .4rem; height: 100%; border: 0; border-radius: .2rem; background: var(--text); box-shadow: 0 0 0 .3rem var(--surface);
 }
+
+/* Night mode */
+fieldset { margin: 0; padding: 0; border: 0; }
+fieldset:disabled { opacity: .5; }
+.setting { display: flex; align-items: center; gap: 1rem; min-height: 4rem; padding: .5rem 0; font-weight: 500; }
+.setting span { flex: 1; }
+.setting small { display: block; color: var(--text-dim); font-size: .875rem; font-weight: 400; }
+input[role=switch] {
+  appearance: none; -webkit-appearance: none; position: relative; flex: none; width: 3.25rem; height: 2rem; margin: 0;
+  border-radius: 1rem; background: #4a4454; cursor: pointer; transition: background-color .2s;
+}
+input[role=switch]::before {
+  content: ""; position: absolute; inset: .3rem auto auto .3rem; width: 1.4rem; height: 1.4rem; border-radius: 50%;
+  background: var(--text); transition: transform .25s var(--ease), background-color .2s;
+}
+input[role=switch]:checked { background: var(--accent); }
+input[role=switch]:checked::before { transform: translateX(1.25rem); background: var(--on-accent); }
+input[role=switch]:disabled { opacity: .38; }
+#lightOptions { display: grid; gap: .75rem; padding: .25rem 0 .75rem; }
+.swatches { display: flex; gap: .5rem; }
+.swatches label {
+  position: relative; flex: 1; display: flex; align-items: center; justify-content: center; gap: .5rem;
+  min-height: 3rem; border-radius: 1.5rem; background: var(--surface-high); font-size: .9375rem; font-weight: 600;
+}
+.swatches input { position: absolute; opacity: 0; }
+.swatches i { width: 1.25rem; height: 1.25rem; border-radius: 50%; }
+.swatches label:has(:checked) { box-shadow: inset 0 0 0 2px var(--accent); }
+.swatches label:has(:focus-visible) { outline: 3px solid var(--accent); outline-offset: 3px; }
+.slider { display: flex; align-items: center; gap: 1rem; }
+.slider input { flex: 1; min-width: 0; height: 2.75rem; margin: 0; accent-color: var(--accent); }
+#light { position: fixed; z-index: 5; inset: 0; background: #000; }
+#lightFill { height: 100%; }
 
 /* Pairing */
 summary { display: flex; align-items: center; gap: .75rem; font-weight: 600; cursor: pointer; list-style: none; min-height: 2rem; }

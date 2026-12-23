@@ -36,6 +36,7 @@ function connectToBaby() {
   conn.on("data", message => {
     if (conn !== p.conn) return;
     p.baby = message;
+    renderNight(message.night, true);
     if (message.microphone) p.lastMicrophone = Date.now();
   });
   conn.on("error", e => console.warn("connection", e.type));
@@ -155,6 +156,7 @@ function renderParent(alarm) {
   }
 
   const { battery, charging } = p.baby;
+  renderNight(p.baby.night, Boolean(p.conn?.open));
   $("info").hidden = battery == null;
   $("info").classList.toggle("bad", battery != null && battery < 0.2 && !charging);
   $("info").textContent = battery == null ? "" : `Baby-Akku ${Math.round(battery * 100)} %${charging ? ", lädt" : ""}`;
@@ -186,7 +188,7 @@ async function parentTick() {
     && (age(p.lastAudio) > ALARM_AFTER_MS || age(p.lastMicrophone) > ALARM_AFTER_MS);
   if (alarm && !p.silenced) {
     $("dim").hidden = true;
-    if (document.body.classList.contains("fullscreen")) setFullscreen(false);
+    setFullscreen(false);
     beep();
   }
   renderParent(alarm);
@@ -201,6 +203,9 @@ function startParent(roomId) {
   $("remote").play().catch(() => {}); // unlocks later playback on iOS
   watchVideoSize($("remote"), $("parentStage"));
   setupGate();
+  setupNightControls($("parentPanel"), change => {
+    if (parent_.conn?.open) parent_.conn.send({ night: change });
+  });
   runMeter($("parentLevel"), updateGate);
   connectToBaby();
   parentTick();

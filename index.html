@@ -52,9 +52,10 @@
     <div class="stage" id="babyStage">
       <div class="orb" aria-hidden="true"><svg><use href="#i-moon"/></svg></div>
       <video id="preview" autoplay muted playsinline></video>
+      <canvas id="nightCanvas" hidden></canvas>
       <div class="overlay"><p id="babyStatus" class="chip" role="status"></p></div>
     </div>
-    <div class="panel">
+    <div class="panel" id="babyPanel">
       <p id="babyDetail" class="notice" hidden></p>
       <details id="pairing" class="card" open>
         <summary><svg class="icon"><use href="#i-plus"/></svg><span>Eltern-Handy verbinden</span><svg class="icon chevron"><use href="#i-chevron"/></svg></summary>
@@ -87,7 +88,7 @@
       </div>
       <button id="unblock" class="filled" hidden>Ton einschalten</button>
     </div>
-    <div class="panel">
+    <div class="panel" id="parentPanel">
       <div id="parentNotice" class="notice" hidden>
         <p id="parentDetail"></p>
         <button id="silence" hidden>Alarm stummschalten</button>
@@ -108,6 +109,25 @@
     </nav>
   </main>
 
+  <!-- Moved into the panel of the active role -->
+  <section id="nightCard" class="card" hidden>
+    <h2>Nachtmodus</h2>
+    <fieldset id="nightControls">
+      <label class="setting"><span>Bild aufhellen<small id="boostHint">Für wenig Licht. Bewegungen verwischen leicht.</small></span><input id="nightBoost" type="checkbox" role="switch" aria-describedby="boostHint"></label>
+      <label class="setting"><span>Bildschirmlicht<small id="lightHint">Das Display des Baby-Handys leuchtet als Nachtlicht.</small></span><input id="nightLight" type="checkbox" role="switch" aria-describedby="lightHint"></label>
+      <div id="lightOptions" hidden>
+        <div id="lightColors" class="swatches" role="radiogroup" aria-label="Lichtfarbe">
+          <label><input type="radio" name="lightColor" value="red" checked><i style="background:#ff2a00"></i>Rot</label>
+          <label><input type="radio" name="lightColor" value="warm"><i style="background:#ffad5c"></i>Warm</label>
+          <label><input type="radio" name="lightColor" value="white"><i style="background:#fff"></i>Weiß</label>
+        </div>
+        <label class="slider">Helligkeit<input id="lightLevel" type="range" min="5" max="100" value="60"></label>
+        <p class="hint">Fürs Videobild muss das Display zum Baby zeigen, also die Frontkamera nutzen.</p>
+      </div>
+      <label class="setting"><span>Taschenlampe<small id="torchHint"></small></span><input id="nightTorch" type="checkbox" role="switch" aria-describedby="torchHint"></label>
+    </fieldset>
+  </section>
+
   <p id="wakeWarning" class="screen-note" hidden>Der Bildschirm bleibt nicht von selbst an. Bitte die automatische Sperre in den Einstellungen ausschalten.</p>
 
   <dialog id="confirmNewRoom">
@@ -120,9 +140,13 @@
 
   <div id="dim" hidden><div id="dimContent"><time id="dimClock"></time><p id="dimText"></p><p class="dim-hint">Tippen zum Aufwecken</p></div></div>
 
+  <div id="light" hidden><div id="lightFill"></div></div>
+
   <script src="vendor/peerjs.min.js"></script>
   <script src="vendor/qrcode.js"></script>
   <script src="common.js"></script>
+  <script src="nightvision.js"></script>
+  <script src="night.js"></script>
   <script src="baby.js"></script>
   <script src="parent.js"></script>
   <script src="main.js"></script>
