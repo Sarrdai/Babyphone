@@ -49,6 +49,17 @@ function setStatus(element, text, kind = "") {
   $("dimText").className = kind;
 }
 
+// Asks before the page is closed or left by accident (not supported on iOS).
+let guardActive = false;
+function guardLeaving() {
+  guardActive = true;
+  window.addEventListener("beforeunload", e => { if (guardActive) e.preventDefault(); });
+}
+function reloadPage() { // intentional, no question asked
+  guardActive = false;
+  location.reload();
+}
+
 function setLabel(button, text) {
   button.querySelector("span").textContent = text;
 }

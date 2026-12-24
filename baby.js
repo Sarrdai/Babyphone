@@ -150,7 +150,10 @@ async function startBaby() {
   $("qr").innerHTML = qr.createSvgTag({ scalable: true });
 
   navigator.getBattery?.().then(b => { baby.battery = b; });
+  guardLeaving();
   openBabyPeer(room);
+  // The old signaling socket is dead after a network change; media connections are kept.
+  window.addEventListener("online", () => { if (!baby.peer.destroyed) baby.peer.disconnect(); });
   await restartMedia();
 
   setInterval(() => {
@@ -189,6 +192,6 @@ async function startBaby() {
   dialog.onclose = () => {
     if (dialog.returnValue !== "ok") return;
     localStorage.removeItem("babyphone-room");
-    location.reload();
+    reloadPage();
   };
 }
