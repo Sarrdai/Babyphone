@@ -60,6 +60,7 @@ class MotionDetector {
 
 const MOTION_INTERVAL_MS = 250;
 const MOTION_SAMPLES = 3; // in a row, so a single corrupt frame does not wake the screen
+const DIM_AGAIN_MS = 60000; // without motion, after motion woke the screen
 const TOO_DARK = 12;
 
 function setupMotionWake(video) {
@@ -67,6 +68,9 @@ function setupMotionWake(video) {
   const toggle = $("motionWake");
   const slider = $("motionThreshold");
   let hits = 0;
+  let lastMotion = 0;
+  let dimAgain = false;       // only after waking by motion, and until the user takes over
+  let keptFullscreen = false;
 
   try {
     toggle.checked = localStorage.getItem("babyphone-motion") !== "off";
@@ -85,6 +89,15 @@ function setupMotionWake(video) {
   toggle.onchange = slider.oninput = apply;
   apply();
 
+  const takeOver = () => { dimAgain = false; };
+  document.addEventListener("pointerdown", takeOver);
+  document.addEventListener("keydown", takeOver);
+  document.addEventListener("visibilitychange", takeOver);
+  document.addEventListener("click", () => {
+    if (keptFullscreen && $("dim").hidden) wakeScreen(); // leaves the leftover browser fullscreen
+    keptFullscreen = false;
+  });
+
   setInterval(() => {
     if (!toggle.checked) return;
     const level = detector.sample();
@@ -96,11 +109,20 @@ function setupMotionWake(video) {
       : "Regler nach links: reagiert schon auf kleine Bewegungen.";
     if ($("motionState").textContent !== text) $("motionState").textContent = text;
 
+    if (moving) lastMotion = Date.now();
+    // Connection problems stay visible.
+    if (dimAgain && isHealthy() && age(lastMotion) > DIM_AGAIN_MS) {
+      dimAgain = false;
+      dimScreen();
+    }
+
     // Only motion seen while the screen is dark counts.
     hits = moving && !$("dim").hidden ? hits + 1 : 0;
     if (hits < MOTION_SAMPLES) return;
     hits = 0;
-    wakeScreen();
+    // Browser fullscreen is kept, because dimming again could not request it without a tap.
+    $("dim").hidden = true;
+    dimAgain = keptFullscreen = true;
     window.scrollTo(0, 0); // the video is at the top of the page
   }, MOTION_INTERVAL_MS);
 }

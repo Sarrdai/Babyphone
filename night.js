@@ -35,7 +35,7 @@ function changeNight(change) {
   if (typeof change?.torch === "boolean") night.torch = change.torch;
   if (change?.light === "off" || Object.hasOwn(LIGHT_COLORS, change?.light)) {
     // With the night screen underneath, the room gets dark when the light goes off.
-    if (change.light !== "off") { updateClock(); $("dim").hidden = false; }
+    if (change.light !== "off") dimScreen();
     night.light = change.light;
   }
   if (Number.isFinite(change?.lightLevel)) night.lightLevel = Math.min(100, Math.max(5, change.lightLevel));
