@@ -6,9 +6,21 @@ const alarmSound = {
   audio: new Audio(),
   url: null,
   active: false,
+  startedAt: 0,
   lastPosition: -1,
 };
-const ALARM_SECONDS = 6; // Chrome shows no media controls for sounds of 5 s or less
+const ALARM_SECONDS = 66; // Chrome shows no media controls for sounds of 5 s or less
+const REWIND_SECONDS = 30; // the full alarm repeats by jumping back, so the soft start is not heard again
+const SOFT_SECONDS = 5;
+const SOFT_LEVEL = 0.3; // sounds about half as loud
+
+// Single short tones at first, louder every second, then the full two-tone alarm.
+function alarmStage(seconds) {
+  const step = Math.floor(seconds);
+  return step < SOFT_SECONDS
+    ? { level: SOFT_LEVEL ** (1 - step / SOFT_SECONDS), length: 0.3 }
+    : { level: 1, length: 0.6 };
+}
 
 function createWav(seconds, sampleAt) {
   const rate = 16000;
@@ -34,8 +46,9 @@ function createWav(seconds, sampleAt) {
 // Same pattern as beep(), once per second.
 function alarmSample(time) {
   const t = time % 1;
-  if (t >= 0.6) return 0;
-  return (t * (t < 0.3 ? 880 : 660)) % 1 < 0.5 ? 0.5 : -0.5;
+  const { level, length } = alarmStage(time);
+  if (t >= length) return 0;
+  return ((t * (t < 0.3 ? 880 : 660)) % 1 < 0.5 ? 0.5 : -0.5) * level;
 }
 
 function unlockAlarm() { // must run inside a user gesture, iOS unlocks each element separately
@@ -60,16 +73,20 @@ function setAlarmControls(onSilence) {
 // Called on every tick while the alarm is on.
 function soundAlarm(onSilence) {
   const { audio } = alarmSound;
-  navigator.vibrate?.(500);
   if (!alarmSound.active) {
     alarmSound.active = true;
+    alarmSound.startedAt = Date.now();
     alarmSound.lastPosition = -1;
     audio.src = alarmSound.url;
     audio.loop = true;
     setAlarmControls(onSilence);
-  } else if (audio.paused || audio.currentTime === alarmSound.lastPosition) {
-    beep(); // the system refused or interrupted playback, which must not mute the alarm
   }
+  const stage = alarmStage(age(alarmSound.startedAt) / 1000);
+  navigator.vibrate?.(stage.length * 800);
+  if (alarmSound.lastPosition >= 0 && (audio.paused || audio.currentTime === alarmSound.lastPosition)) {
+    beep(stage); // the system refused or interrupted playback, which must not mute the alarm
+  }
+  if (audio.currentTime > SOFT_SECONDS + REWIND_SECONDS) audio.currentTime -= REWIND_SECONDS;
   alarmSound.lastPosition = audio.currentTime;
   if (audio.paused) audio.play().catch(e => console.warn("alarm", e.name));
 }

@@ -166,17 +166,17 @@ async function measureAudio() {
 const age = timestamp => Date.now() - timestamp;
 const isHealthy = () => age(parent_.lastAudio) < FRESH_MS && age(parent_.lastMicrophone) < FRESH_MS;
 
-function beep() {
+function beep({ level = 1, length = 0.6 } = {}) {
   const start = audioContext.currentTime;
   const oscillator = audioContext.createOscillator();
   const gain = audioContext.createGain();
   oscillator.type = "square";
   oscillator.frequency.setValueAtTime(880, start);
   oscillator.frequency.setValueAtTime(660, start + 0.3);
-  gain.gain.value = 0.5;
+  gain.gain.value = 0.5 * level;
   oscillator.connect(gain).connect(audioContext.destination);
   oscillator.start(start);
-  oscillator.stop(start + 0.6);
+  oscillator.stop(start + length);
 }
 
 function silenceAlarm() {
