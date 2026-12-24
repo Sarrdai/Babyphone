@@ -31,8 +31,5 @@
     document.documentElement.requestFullscreen?.().catch(() => {});
   };
   setInterval(updateClock, 5000);
-  $("dim").onclick = () => {
-    $("dim").hidden = true;
-    if (document.fullscreenElement && !document.body.classList.contains("fullscreen")) document.exitFullscreen().catch(() => {});
-  };
+  $("dim").onclick = wakeScreen;
 })();

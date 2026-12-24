@@ -103,6 +103,18 @@
         </div>
         <p id="gateState" class="hint"></p>
       </section>
+      <section class="card">
+        <h2>Bewegung</h2>
+        <label class="setting"><span>Bei Bewegung aufwecken<small id="motionHint">Zeigt das Kamerabild wieder, wenn dieses Handy abgedunkelt ist.</small></span><input id="motionWake" type="checkbox" role="switch" aria-describedby="motionHint" checked></label>
+        <div id="motionOptions">
+          <div class="card-head"><label for="motionThreshold">Aufwecken ab</label><output id="motionThresholdText"></output></div>
+          <div class="level" id="motionGate">
+            <div class="track"><div id="motionLevel"></div></div>
+            <input id="motionThreshold" type="range" min="5" max="95" step="1" value="25" aria-describedby="motionState">
+          </div>
+          <p id="motionState" class="hint"></p>
+        </div>
+      </section>
     </div>
     <nav class="dock" aria-label="Steuerung">
       <button id="fullscreen"><i><svg class="icon"><use href="#i-expand"/></svg></i><span>Vollbild</span></button>
@@ -151,6 +163,7 @@
   <script src="nightvision.js"></script>
   <script src="night.js"></script>
   <script src="baby.js"></script>
+  <script src="motion.js"></script>
   <script src="parent.js"></script>
   <script src="main.js"></script>
 </body>
