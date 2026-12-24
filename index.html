@@ -39,6 +39,7 @@
     </ol>
     <button id="rejoin" class="filled large" hidden>Wieder mit Baby-Handy verbinden</button>
     <button id="startBaby" class="filled large">Beim Baby starten</button>
+    <p class="hint">Kein Ersatz für Aufsicht: Die Übertragung kann jederzeit ausfallen.</p>
   </main>
 
   <main id="join" class="screen intro" hidden>
@@ -47,6 +48,7 @@
     <p class="lead">Lautstärke aufdrehen und das Handy ans Ladekabel hängen.</p>
     <span class="spacer"></span>
     <button id="startParent" class="filled large">Verbinden</button>
+    <p class="hint">Kein Ersatz für Aufsicht: Die Übertragung kann jederzeit ausfallen.</p>
     <button id="leaveJoin" class="plain">Dieses Handy ist doch beim Baby</button>
   </main>
 
@@ -142,6 +144,9 @@
       <label class="setting"><span>Taschenlampe<small id="torchHint"></small></span><input id="nightTorch" type="checkbox" role="switch" aria-describedby="torchHint"></label>
     </fieldset>
   </section>
+
+  <!-- New tab, so a running session is not interrupted -->
+  <footer class="legal-links"><a href="impressum.html" target="_blank" rel="noopener">Impressum</a><a href="datenschutz.html" target="_blank" rel="noopener">Datenschutz</a></footer>
 
   <p id="wakeWarning" class="screen-note" hidden>Der Bildschirm bleibt nicht von selbst an. Bitte die automatische Sperre in den Einstellungen ausschalten.</p>
 
