@@ -18,10 +18,11 @@
 
   // Opening another invite in a running tab only changes the hash.
   window.addEventListener("hashchange", () => {
-    if ($("baby").hidden && $("parent").hidden) showStart();
+    if ($("baby").hidden && $("parent").hidden && $("ended").hidden) showStart();
     else reloadPage();
   });
   $("startBaby").onclick = startBaby;
+  $("endedHome").onclick = () => location.replace(location.pathname);
   $("leaveJoin").onclick = () => { location.hash = ""; };
 
   for (const id of ["babyDim", "parentDim"]) $(id).onclick = () => {

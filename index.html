@@ -25,6 +25,7 @@
       <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3L20 9M20 4v5h-5"/></symbol>
       <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
       <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+      <symbol id="i-power" viewBox="0 0 24 24"><path d="M12 3.5v8M7 6.8a7.5 7.5 0 1 0 10 0"/></symbol>
     </defs>
   </svg>
 
@@ -96,6 +97,7 @@
       <div id="parentNotice" class="notice" hidden>
         <p id="parentDetail"></p>
         <button id="silence" hidden>Alarm stummschalten</button>
+        <button id="endAlarm" class="secondary">Überwachung beenden</button>
       </div>
       <section class="card">
         <div class="card-head"><h2><label for="threshold">Ton erst ab Lautstärke</label></h2><output id="thresholdText"></output></div>
@@ -119,11 +121,21 @@
       </section>
     </div>
     <nav class="dock" aria-label="Steuerung">
+      <button id="endParent"><i><svg class="icon"><use href="#i-power"/></svg></i><span>Beenden</span></button>
       <button id="fullscreen"><i><svg class="icon"><use href="#i-expand"/></svg></i><span>Vollbild</span></button>
       <button id="pip" hidden><i><svg class="icon"><use href="#i-pip"/></svg></i><span>Bild im Bild</span></button>
       <button id="testAlarm"><i><svg class="icon"><use href="#i-bell"/></svg></i><span>Alarm testen</span></button>
       <button id="parentDim" class="accent"><i><svg class="icon"><use href="#i-moon"/></svg></i><span>Abdunkeln</span></button>
     </nav>
+  </main>
+
+  <main id="ended" class="screen intro" hidden>
+    <div class="hero" aria-hidden="true"><svg><use href="#i-moon"/></svg></div>
+    <h1>Überwachung beendet</h1>
+    <p class="lead">Dieses Handy überwacht das Baby nicht mehr und löst keinen Alarm mehr aus. Du kannst den Tab schließen oder das Display ausschalten.</p>
+    <p class="hint">Das Baby-Handy läuft weiter.</p>
+    <span class="spacer"></span>
+    <button id="endedHome" class="tonal large">Zur Startseite</button>
   </main>
 
   <!-- Moved into the panel of the active role -->
@@ -150,6 +162,14 @@
 
   <p id="wakeWarning" class="screen-note" hidden>Der Bildschirm bleibt nicht von selbst an. Bitte die automatische Sperre in den Einstellungen ausschalten.</p>
 
+  <dialog id="confirmEnd">
+    <form method="dialog">
+      <h2>Überwachung beenden?</h2>
+      <p>Dieses Handy empfängt dann keinen Ton mehr und warnt nicht mehr.</p>
+      <div class="row"><button class="plain" value="cancel">Abbrechen</button><button class="filled" value="ok">Beenden</button></div>
+    </form>
+  </dialog>
+
   <dialog id="confirmNewRoom">
     <form method="dialog">
       <h2>Neuen Code erzeugen?</h2>
@@ -169,6 +189,7 @@
   <script src="night.js"></script>
   <script src="baby.js"></script>
   <script src="motion.js"></script>
+  <script src="alarm.js"></script>
   <script src="parent.js"></script>
   <script src="main.js"></script>
 </body>

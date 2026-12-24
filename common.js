@@ -3,6 +3,10 @@
 const $ = id => document.getElementById(id);
 const TICK_MS = 1000;
 
+// Timers that stop when the session is ended.
+const sessionTimers = [];
+const every = (ms, callback) => sessionTimers.push(setInterval(callback, ms));
+
 // Override (e.g. { host: "192.168.0.5", port: 9000 }) to use a self-hosted peerjs-server.
 const SIGNALING = window.BABYPHONE_SIGNALING ?? {};
 
@@ -129,7 +133,7 @@ function attachMeter(stream) {
 // Reports the level as 0..1, mapped from -55..-5 dBFS.
 function runMeter(bar, onLevel) {
   const samples = new Float32Array(8192);
-  setInterval(() => {
+  every(100, () => {
     if (!meterAnalyser) return;
     meterAnalyser.getFloatTimeDomainData(samples);
     const rms = Math.sqrt(samples.reduce((sum, v) => sum + v * v, 0) / samples.length);
@@ -138,5 +142,5 @@ function runMeter(bar, onLevel) {
     bar.style.transform = `scaleX(${level})`;
     document.body.style.setProperty("--level", level.toFixed(2));
     onLevel?.(level);
-  }, 100);
+  });
 }

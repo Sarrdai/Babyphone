@@ -1,0 +1,85 @@
+"use strict";
+
+// The alarm is a media element rather than Web Audio, because only media elements get controls on the
+// lock screen. Pausing there (or on a headset) silences it. Web pages cannot see the volume keys.
+const alarmSound = {
+  audio: new Audio(),
+  url: null,
+  active: false,
+  lastPosition: -1,
+};
+const ALARM_SECONDS = 6; // Chrome shows no media controls for sounds of 5 s or less
+
+function createWav(seconds, sampleAt) {
+  const rate = 16000;
+  const count = Math.round(seconds * rate);
+  const view = new DataView(new ArrayBuffer(44 + count));
+  const text = (offset, value) => [...value].forEach((c, i) => view.setUint8(offset + i, c.charCodeAt(0)));
+  text(0, "RIFF");
+  view.setUint32(4, 36 + count, true);
+  text(8, "WAVEfmt ");
+  view.setUint32(16, 16, true);
+  view.setUint16(20, 1, true); // PCM
+  view.setUint16(22, 1, true); // mono
+  view.setUint32(24, rate, true);
+  view.setUint32(28, rate, true);
+  view.setUint16(32, 1, true);
+  view.setUint16(34, 8, true); // bits per sample
+  text(36, "data");
+  view.setUint32(40, count, true);
+  for (let i = 0; i < count; i++) view.setUint8(44 + i, 128 + 127 * sampleAt(i / rate));
+  return URL.createObjectURL(new Blob([view], { type: "audio/wav" }));
+}
+
+// Same pattern as beep(), once per second.
+function alarmSample(time) {
+  const t = time % 1;
+  if (t >= 0.6) return 0;
+  return (t * (t < 0.3 ? 880 : 660)) % 1 < 0.5 ? 0.5 : -0.5;
+}
+
+function unlockAlarm() { // must run inside a user gesture, iOS unlocks each element separately
+  alarmSound.url = createWav(ALARM_SECONDS, alarmSample);
+  alarmSound.audio.src = createWav(0.1, () => 0);
+  alarmSound.audio.play().catch(() => {});
+}
+
+function setAlarmControls(onSilence) {
+  if (!navigator.mediaSession) return;
+  navigator.mediaSession.metadata = onSilence && new MediaMetadata({
+    title: "Babyphone-Alarm",
+    artist: "Pause schaltet den Alarm stumm",
+    artwork: [{ src: "icons/icon-512.png", sizes: "512x512", type: "image/png" }],
+  });
+  navigator.mediaSession.playbackState = onSilence ? "playing" : "none";
+  for (const action of ["pause", "stop"]) {
+    try { navigator.mediaSession.setActionHandler(action, onSilence); } catch { /* action not supported */ }
+  }
+}
+
+// Called on every tick while the alarm is on.
+function soundAlarm(onSilence) {
+  const { audio } = alarmSound;
+  navigator.vibrate?.(500);
+  if (!alarmSound.active) {
+    alarmSound.active = true;
+    alarmSound.lastPosition = -1;
+    audio.src = alarmSound.url;
+    audio.loop = true;
+    setAlarmControls(onSilence);
+  } else if (audio.paused || audio.currentTime === alarmSound.lastPosition) {
+    beep(); // the system refused or interrupted playback, which must not mute the alarm
+  }
+  alarmSound.lastPosition = audio.currentTime;
+  if (audio.paused) audio.play().catch(e => console.warn("alarm", e.name));
+}
+
+function stopAlarm() {
+  if (!alarmSound.active) return;
+  alarmSound.active = false;
+  alarmSound.audio.pause();
+  alarmSound.audio.removeAttribute("src"); // also removes the controls, "play" there would restart the sound
+  alarmSound.audio.load();
+  setAlarmControls(null);
+  navigator.vibrate?.(0);
+}

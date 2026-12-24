@@ -114,6 +114,7 @@ output { color: var(--accent); font-weight: 600; font-variant-numeric: tabular-n
 
 .notice { background: var(--bad-surface); color: #ffdad5; border-radius: 1.75rem; padding: 1.1rem 1.25rem; }
 .notice button { width: 100%; margin-top: 1rem; background: var(--bad); color: #45100c; }
+.notice .secondary { margin-top: .5rem; background: none; color: inherit; }
 
 /* Level meter; the threshold slider sits on top and shares its scale */
 .level { position: relative; height: 3.5rem; display: grid; align-items: center; }
