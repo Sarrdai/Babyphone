@@ -9,8 +9,8 @@ Browser-based baby monitor (audio and video) for phones on the same Wi-Fi. Stati
 Media flows directly between the phones via WebRTC. The public PeerJS server (`0.peerjs.com`) is only used to
 set up connections. No STUN/TURN is configured, and candidates with public addresses are dropped.
 
-Each parent phone watches the received video for motion and wakes its dimmed screen when something moves
-(can be switched off or adjusted under "Bewegung"). In a dark room this needs "Bild aufhellen".
+Each parent phone watches the received video for motion and wakes its dimmed screen when something moves.
+It dims again after a minute without motion, unless the phone was touched (can be switched off or adjusted under "Bewegung"). In a dark room this needs "Bild aufhellen".
 
 Limits: keep the page in the foreground with the screen on, and keep both phones charging.
 This is not a certified baby monitor.

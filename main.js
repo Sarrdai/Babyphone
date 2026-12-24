@@ -25,8 +25,7 @@
   $("leaveJoin").onclick = () => { location.hash = ""; };
 
   for (const id of ["babyDim", "parentDim"]) $(id).onclick = () => {
-    updateClock();
-    $("dim").hidden = false;
+    dimScreen();
     // Needs a tap on this device; also lets the screen light cover the browser bars.
     document.documentElement.requestFullscreen?.().catch(() => {});
   };
