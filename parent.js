@@ -256,6 +256,7 @@ function startParent(roomId) {
     if (parent_.conn?.open) parent_.conn.send({ night: change });
   });
   runMeter($("parentLevel"), updateGate);
+  setupMotionWake($("remote"));
   connectToBaby();
   parentTick();
   setInterval(parentTick, TICK_MS);

@@ -84,6 +84,11 @@ function updateClock() {
   $("dimContent").style.transform = `translate(${(minute % 5 - 2) * 8}px, ${(minute % 7 - 3) * 14}px)`;
 }
 
+function wakeScreen() {
+  $("dim").hidden = true;
+  if (document.fullscreenElement && !document.body.classList.contains("fullscreen")) document.exitFullscreen().catch(() => {});
+}
+
 // ---- Screen ----
 let wakeLock = null;
 async function keepAwake() {
