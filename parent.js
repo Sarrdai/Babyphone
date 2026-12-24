@@ -15,6 +15,9 @@ const parent_ = {
   lastMicrophone: 0,  // last time the baby device reported a working microphone
   everConnected: false,
   silenced: false,
+  failedAttempts: 0,
+  lastTick: 0,
+  resumedAt: 0,       // last return after the browser had suspended the page
   baby: {},
 };
 const ATTEMPT_TIMEOUT_MS = 10000;
@@ -27,6 +30,12 @@ function connectToBaby() {
   p.conn?.close();
   p.call?.close();
   p.conn = p.call = null;
+
+  // A signaling socket can be dead without notice, e.g. after a long suspension.
+  if (++p.failedAttempts > 2) {
+    p.failedAttempts = 0;
+    p.peer?.destroy();
+  }
 
   if (!p.peer || p.peer.destroyed) return openParentPeer();
   if (!p.peer.open) return keepRegistered(p.peer);
@@ -44,7 +53,7 @@ function connectToBaby() {
 
 function openParentPeer() {
   const peer = parent_.peer = new Peer(peerOptions());
-  peer.on("open", () => { if (!isHealthy()) connectToBaby(); });
+  peer.on("open", () => { if (peer === parent_.peer && !isHealthy()) connectToBaby(); });
   peer.on("error", e => console.warn("peer", e.type));
   // The baby device sends the media call once the data channel is open.
   peer.on("call", call => {
@@ -101,6 +110,39 @@ function setFullscreen(on) {
   else if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
 }
 
+const lastRoom = {
+  get() { try { return localStorage.getItem("babyphone-last"); } catch { return null; } },
+  set(id) { try { localStorage.setItem("babyphone-last", id); } catch { /* storage blocked */ } },
+};
+
+// Coming back after the browser suspended the page: reconnect at once, and give
+// that a moment before raising the alarm.
+function resumeParent() {
+  const p = parent_;
+  if (document.visibilityState !== "visible") return;
+  if (age(p.lastTick) > FRESH_MS) p.resumedAt = Date.now();
+  parentTick();
+  setTimeout(() => {
+    if (isHealthy() || age(p.attemptStarted) < 3000) return;
+    p.peer?.destroy();
+    connectToBaby();
+  }, 1500);
+}
+
+function setupPictureInPicture() {
+  const video = $("remote");
+  const button = $("pip");
+  button.hidden = !document.pictureInPictureEnabled || !video.requestPictureInPicture;
+  button.onclick = async () => {
+    try {
+      if (document.pictureInPictureElement) await document.exitPictureInPicture();
+      else await video.requestPictureInPicture();
+    } catch (e) { console.warn(e); }
+  };
+  video.addEventListener("enterpictureinpicture", () => setLabel(button, "Beenden"));
+  video.addEventListener("leavepictureinpicture", () => setLabel(button, "Bild im Bild"));
+}
+
 function playRemote() {
   // Fall back to direct, ungated playback while Web Audio is not running.
   $("remote").muted = audioContext.state === "running";
@@ -150,7 +192,7 @@ function renderParent(alarm) {
       : "Kein Ton vom Baby-Handy. Die Verbindung wird neu aufgebaut.";
   } else if (!p.everConnected && age(p.startedAt) > 20000) {
     setStatus(status, "Nicht gefunden", "bad");
-    detail = "Ist die Seite auf dem Baby-Handy geöffnet, und sind beide im selben WLAN (kein Gastnetz)?";
+    detail = "Ist die Seite auf dem Baby-Handy geöffnet, und sind beide im selben WLAN (kein Gastnetz)? Wurde dort ein neuer Code erzeugt, bitte neu scannen.";
   } else {
     setStatus(status, "Verbinde …");
   }
@@ -167,6 +209,7 @@ function renderParent(alarm) {
 
 async function parentTick() {
   const p = parent_;
+  p.lastTick = Date.now();
   keepAwake();
   if (audioContext.state !== "running") audioContext.resume();
   try { await measureAudio(); } catch (e) { console.warn(e); }
@@ -177,14 +220,18 @@ async function parentTick() {
   if ($("remote").srcObject && ($("remote").paused || direct === (audioContext.state === "running"))) playRemote();
 
   if (isHealthy()) {
+    if (!p.everConnected) lastRoom.set(p.roomId);
     p.everConnected = true;
     p.silenced = false;
+    p.failedAttempts = 0;
   } else if (age(p.attemptStarted) > ATTEMPT_TIMEOUT_MS) {
     // Keep a working link when only the microphone is down.
     if (age(p.lastAudio) > FRESH_MS) connectToBaby();
   }
 
-  const alarm = p.everConnected && !isHealthy()
+  $("pip").disabled = !$("remote").videoWidth;
+
+  const alarm = p.everConnected && !isHealthy() && age(p.resumedAt) > ALARM_AFTER_MS
     && (age(p.lastAudio) > ALARM_AFTER_MS || age(p.lastMicrophone) > ALARM_AFTER_MS);
   if (alarm && !p.silenced) {
     $("dim").hidden = true;
@@ -195,8 +242,10 @@ async function parentTick() {
 }
 
 function startParent(roomId) {
-  $("join").hidden = true;
+  $("home").hidden = $("join").hidden = true;
   $("parent").hidden = false;
+  history.replaceState(null, "", `#${roomId}`); // survives reload and "reopen closed tab"
+  guardLeaving();
   parent_.roomId = roomId;
   parent_.startedAt = Date.now();
   unlockAudio();
@@ -211,6 +260,8 @@ function startParent(roomId) {
   parentTick();
   setInterval(parentTick, TICK_MS);
 
+  setupPictureInPicture();
+  document.addEventListener("visibilitychange", resumeParent);
   $("unblock").onclick = () => { unlockAudio(); playRemote(); };
   $("silence").onclick = () => { parent_.silenced = true; $("silence").hidden = true; };
   $("testAlarm").onclick = beep;

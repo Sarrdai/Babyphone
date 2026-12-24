@@ -185,8 +185,8 @@ body:has(.monitor:not([hidden])) { padding-bottom: calc(6.75rem + env(safe-area-
   position: fixed; z-index: 1; inset: auto 0 0; margin: auto; max-width: 40rem; display: flex; justify-content: space-around;
   padding: .75rem .75rem max(.75rem, env(safe-area-inset-bottom)); background: var(--bg);
 }
-.dock button { flex: 1; flex-direction: column; gap: .3rem; padding: 0; font-size: .8125rem; }
-.dock i { display: grid; place-items: center; width: 4.5rem; height: 3rem; border-radius: 1.5rem; background: var(--surface-high); transition: border-radius .2s var(--ease); }
+.dock button { flex: 1; flex-direction: column; justify-content: flex-start; gap: .3rem; padding: 0; font-size: .8125rem; }
+.dock i { display: grid; place-items: center; width: min(4.5rem, 90%); height: 3rem; border-radius: 1.5rem; background: var(--surface-high); transition: border-radius .2s var(--ease); }
 .dock button:active i { border-radius: .9rem; }
 .dock .accent i { background: var(--accent); color: var(--on-accent); }
 
