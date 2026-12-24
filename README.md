@@ -12,5 +12,9 @@ set up connections. No STUN/TURN is configured, and candidates with public addre
 Each parent phone watches the received video for motion and wakes its dimmed screen when something moves.
 It dims again after a minute without motion, unless the phone was touched (can be switched off or adjusted under "Bewegung"). In a dark room this needs "Bild aufhellen".
 
+"Beenden" on the parent phone ends the session. Closing the tab may not: the browser can keep it alive for a while.
+Turning the screen off during a session raises the alarm. It can be silenced with the pause button on the lock
+screen or a headset. Web pages cannot react to the volume keys.
+
 Limits: keep the page in the foreground with the screen on, and keep both phones charging.
 This is not a certified baby monitor.

@@ -15,6 +15,7 @@ const parent_ = {
   lastMicrophone: 0,  // last time the baby device reported a working microphone
   everConnected: false,
   silenced: false,
+  ended: false,
   failedAttempts: 0,
   lastTick: 0,
   resumedAt: 0,       // last return after the browser had suspended the page
@@ -119,11 +120,11 @@ const lastRoom = {
 // that a moment before raising the alarm.
 function resumeParent() {
   const p = parent_;
-  if (document.visibilityState !== "visible") return;
+  if (p.ended || document.visibilityState !== "visible") return;
   if (age(p.lastTick) > FRESH_MS) p.resumedAt = Date.now();
   parentTick();
   setTimeout(() => {
-    if (isHealthy() || age(p.attemptStarted) < 3000) return;
+    if (p.ended || isHealthy() || age(p.attemptStarted) < 3000) return;
     p.peer?.destroy();
     connectToBaby();
   }, 1500);
@@ -139,7 +140,7 @@ function setupPictureInPicture() {
       else await video.requestPictureInPicture();
     } catch (e) { console.warn(e); }
   };
-  video.addEventListener("enterpictureinpicture", () => setLabel(button, "Beenden"));
+  video.addEventListener("enterpictureinpicture", () => setLabel(button, "Bild schließen"));
   video.addEventListener("leavepictureinpicture", () => setLabel(button, "Bild im Bild"));
 }
 
@@ -176,7 +177,32 @@ function beep() {
   oscillator.connect(gain).connect(audioContext.destination);
   oscillator.start(start);
   oscillator.stop(start + 0.6);
-  navigator.vibrate?.(500);
+}
+
+function silenceAlarm() {
+  parent_.silenced = true;
+  stopAlarm();
+  $("silence").hidden = true;
+}
+
+// Stops everything in place instead of reloading, so it also works while the network is down.
+function endParent() {
+  const p = parent_;
+  p.ended = true;
+  guardActive = false;
+  sessionTimers.forEach(clearInterval);
+  stopAlarm();
+  p.peer?.destroy();
+  p.peer = p.conn = p.call = null;
+  if (document.pictureInPictureElement) document.exitPictureInPicture().catch(() => {});
+  $("remote").srcObject = null;
+  audioContext.close();
+  wakeLock?.release();
+  setFullscreen(false);
+  $("dim").hidden = $("parent").hidden = $("wakeWarning").hidden = true;
+  $("ended").hidden = false;
+  history.replaceState(null, "", location.pathname);
+  window.scrollTo(0, 0);
 }
 
 function renderParent(alarm) {
@@ -213,6 +239,7 @@ async function parentTick() {
   keepAwake();
   if (audioContext.state !== "running") audioContext.resume();
   try { await measureAudio(); } catch (e) { console.warn(e); }
+  if (p.ended) return;
 
   if (p.conn?.open) p.conn.send({ ping: true });
   if (p.peer) keepRegistered(p.peer);
@@ -236,7 +263,9 @@ async function parentTick() {
   if (alarm && !p.silenced) {
     $("dim").hidden = true;
     setFullscreen(false);
-    beep();
+    soundAlarm(silenceAlarm);
+  } else {
+    stopAlarm();
   }
   renderParent(alarm);
 }
@@ -249,6 +278,7 @@ function startParent(roomId) {
   parent_.roomId = roomId;
   parent_.startedAt = Date.now();
   unlockAudio();
+  unlockAlarm();
   $("remote").play().catch(() => {}); // unlocks later playback on iOS
   watchVideoSize($("remote"), $("parentStage"));
   setupGate();
@@ -259,13 +289,16 @@ function startParent(roomId) {
   setupMotionWake($("remote"));
   connectToBaby();
   parentTick();
-  setInterval(parentTick, TICK_MS);
+  every(TICK_MS, parentTick);
 
   setupPictureInPicture();
   document.addEventListener("visibilitychange", resumeParent);
   $("unblock").onclick = () => { unlockAudio(); playRemote(); };
-  $("silence").onclick = () => { parent_.silenced = true; $("silence").hidden = true; };
-  $("testAlarm").onclick = beep;
+  $("silence").onclick = silenceAlarm;
+  $("testAlarm").onclick = () => { beep(); navigator.vibrate?.(500); };
+  const dialog = $("confirmEnd");
+  $("endParent").onclick = $("endAlarm").onclick = () => { dialog.returnValue = ""; dialog.showModal(); };
+  dialog.onclose = () => { if (dialog.returnValue === "ok") endParent(); };
   $("fullscreen").onclick = () => setFullscreen(true);
   $("remote").onclick = () => setFullscreen(!document.body.classList.contains("fullscreen"));
   document.addEventListener("fullscreenchange", () => { // e.g. Android back gesture

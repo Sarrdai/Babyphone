@@ -98,7 +98,7 @@ function setupMotionWake(video) {
     keptFullscreen = false;
   });
 
-  setInterval(() => {
+  every(MOTION_INTERVAL_MS, () => {
     if (!toggle.checked) return;
     const level = detector.sample();
     const moving = level !== null && level >= slider.value / 100;
@@ -124,5 +124,5 @@ function setupMotionWake(video) {
     $("dim").hidden = true;
     dimAgain = keptFullscreen = true;
     window.scrollTo(0, 0); // the video is at the top of the page
-  }, MOTION_INTERVAL_MS);
+  });
 }
