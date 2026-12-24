@@ -47,7 +47,7 @@ button:disabled { opacity: .38; }
 .screen { animation: enter .45s var(--ease); }
 @keyframes enter { from { opacity: 0; transform: translateY(1rem); } }
 .intro {
-  max-width: 30rem; min-height: 100dvh; margin: auto; display: flex; flex-direction: column; gap: 1rem;
+  max-width: 30rem; min-height: calc(100dvh - 4rem); margin: auto; display: flex; flex-direction: column; gap: 1rem;
   padding: max(2rem, env(safe-area-inset-top)) 1.5rem max(1.5rem, env(safe-area-inset-bottom));
 }
 .hero {
@@ -203,6 +203,16 @@ dialog p { color: var(--text-dim); margin-bottom: 1.25rem; }
 #dimClock { display: block; font-size: 5.5rem; line-height: 1.1; font-weight: 300; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
 #dimText.bad { color: #b5473c; }
 .dim-hint { margin-top: 1.5rem; font-size: .8125rem; color: #6b5a47; }
+
+/* Legal pages */
+.legal { max-width: 40rem; margin: auto; padding: max(2rem, env(safe-area-inset-top)) 1.5rem 1rem; display: grid; gap: .75rem; overflow-wrap: anywhere; }
+.legal h1 { font-size: 2rem; margin-bottom: .5rem; }
+.legal h2 { font-size: 1.125rem; margin-top: 1.25rem; }
+.legal address { font-style: normal; }
+.reverse-block { display: flex; flex-direction: column-reverse; }
+.legal a, .legal-links a { color: var(--accent); }
+.legal-links { min-height: 4rem; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: .25rem 1.5rem; font-size: .875rem; }
+.legal-links a { padding: .75rem 0; }
 
 /* Phone in landscape: video left, controls right */
 @media (orientation: landscape) and (max-height: 32rem) {
