@@ -21,7 +21,8 @@ const parent_ = {
   resumedAt: 0,       // last return after the browser had suspended the page
   baby: {},
 };
-const ATTEMPT_TIMEOUT_MS = 10000;
+const ATTEMPT_TIMEOUT_MS = DIRECT ? 20000 : 10000; // probing paths across networks takes longer
+const NOT_FOUND_AFTER_MS = 2 * ATTEMPT_TIMEOUT_MS;
 const ALARM_AFTER_MS = 10000;
 const FRESH_MS = 5000;
 
@@ -112,8 +113,8 @@ function setFullscreen(on) {
 }
 
 const lastRoom = {
-  get() { try { return localStorage.getItem("babyphone-last"); } catch { return null; } },
-  set(id) { try { localStorage.setItem("babyphone-last", id); } catch { /* storage blocked */ } },
+  get() { try { return localStorage.getItem(`${STORAGE_PREFIX}-last`); } catch { return null; } },
+  set(id) { try { localStorage.setItem(`${STORAGE_PREFIX}-last`, id); } catch { /* storage blocked */ } },
 };
 
 // Coming back after the browser suspended the page: reconnect at once, and give
@@ -201,7 +202,7 @@ function endParent() {
   setFullscreen(false);
   $("dim").hidden = $("parent").hidden = $("wakeWarning").hidden = true;
   $("ended").hidden = false;
-  history.replaceState(null, "", location.pathname);
+  history.replaceState(null, "", PAGE);
   window.scrollTo(0, 0);
 }
 
@@ -216,9 +217,10 @@ function renderParent(alarm) {
     setStatus(status, microphoneProblem ? "Mikrofon ausgefallen" : "Verbindung verloren", "bad");
     detail = microphoneProblem ? "Das Mikrofon am Baby-Handy liefert keinen Ton. Bitte dort nachsehen."
       : "Kein Ton vom Baby-Handy. Die Verbindung wird neu aufgebaut.";
-  } else if (!p.everConnected && age(p.startedAt) > 20000) {
+  } else if (!p.everConnected && age(p.startedAt) > NOT_FOUND_AFTER_MS) {
     setStatus(status, "Nicht gefunden", "bad");
-    detail = "Ist die Seite auf dem Baby-Handy geöffnet, und sind beide im selben WLAN (kein Gastnetz)? Wurde dort ein neuer Code erzeugt, bitte neu scannen.";
+    detail = DIRECT ? "Zwischen diesen Netzen ist vermutlich keine Direktverbindung möglich. Prüfe, ob die Seite auf dem Baby-Handy geöffnet ist. Sonst hilft ein Hotspot oder dasselbe WLAN."
+      : "Ist die Seite auf dem Baby-Handy geöffnet, und sind beide im selben WLAN (kein Gastnetz)? Wurde dort ein neuer Code erzeugt, bitte neu scannen.";
   } else {
     setStatus(status, "Verbinde …");
   }
@@ -287,6 +289,7 @@ function startParent(roomId) {
   });
   runMeter($("parentLevel"), updateGate);
   setupMotionWake($("remote"));
+  setupDirectCard($("parentPanel"), () => [parent_.call?.peerConnection, parent_.conn?.peerConnection]);
   connectToBaby();
   parentTick();
   every(TICK_MS, parentTick);

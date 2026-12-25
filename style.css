@@ -227,3 +227,8 @@ dialog p { color: var(--text-dim); margin-bottom: 1.25rem; }
   .hero { display: none; }
 }
 @media (prefers-reduced-motion: reduce) { *, ::before { animation: none !important; transition: none !important; } }
+
+/* Test mode */
+#directCard dl { display: grid; grid-template-columns: 1fr auto; gap: .5rem 1rem; margin: 0; font-size: .875rem; }
+#directCard dt { color: var(--text-dim); }
+#directCard dd { margin: 0; text-align: right; }

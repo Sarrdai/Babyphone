@@ -17,10 +17,10 @@ const randomId = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), b 
 // Id and token are persisted, so the QR code stays valid after a page reload.
 function loadRoom() {
   let room = null;
-  try { room = JSON.parse(localStorage.getItem("babyphone-room")); } catch { /* corrupt or blocked storage */ }
+  try { room = JSON.parse(localStorage.getItem(`${STORAGE_PREFIX}-room`)); } catch { /* corrupt or blocked storage */ }
   if (!room?.id || !room?.token) {
     room = { id: `baby-${randomId()}`, token: randomId() };
-    try { localStorage.setItem("babyphone-room", JSON.stringify(room)); } catch { /* private mode */ }
+    try { localStorage.setItem(`${STORAGE_PREFIX}-room`, JSON.stringify(room)); } catch { /* private mode */ }
   }
   return room;
 }
@@ -141,9 +141,10 @@ async function startBaby() {
   setupNightControls($("babyPanel"), changeNight);
   $("light").onclick = () => changeNight({ light: "off" });
   watchVideoSize($("preview"), $("babyStage"));
+  setupDirectCard($("babyPanel"), () => [...baby.receivers.values()].map(r => r.call?.peerConnection));
 
   const room = loadRoom();
-  const link = `${location.origin}${location.pathname}#${room.id}`;
+  const link = `${location.origin}${PAGE}#${room.id}`;
   const qr = qrcode(0, "M");
   qr.addData(link);
   qr.make();
@@ -191,7 +192,7 @@ async function startBaby() {
   $("newRoom").onclick = () => { dialog.returnValue = ""; dialog.showModal(); };
   dialog.onclose = () => {
     if (dialog.returnValue !== "ok") return;
-    localStorage.removeItem("babyphone-room");
+    localStorage.removeItem(`${STORAGE_PREFIX}-room`);
     reloadPage();
   };
 }
