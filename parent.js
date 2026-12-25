@@ -20,6 +20,8 @@ const parent_ = {
   lastTick: 0,
   resumedAt: 0,       // last return after the browser had suspended the page
   baby: {},
+  link: null,         // how the phones are connected, beta mode only
+  networkChangedAt: 0,
 };
 const ATTEMPT_TIMEOUT_MS = DIRECT ? 20000 : 10000; // probing paths across networks takes longer
 const NOT_FOUND_AFTER_MS = 2 * ATTEMPT_TIMEOUT_MS;
@@ -31,7 +33,8 @@ function connectToBaby() {
   p.attemptStarted = Date.now();
   p.conn?.close();
   p.call?.close();
-  p.conn = p.call = null;
+  p.conn = p.call = p.link = null;
+  p.baby = { ...p.baby, local: undefined };
 
   // A signaling socket can be dead without notice, e.g. after a long suspension.
   if (++p.failedAttempts > 2) {
@@ -46,6 +49,7 @@ function connectToBaby() {
   if (!conn) return;
   conn.on("data", message => {
     if (conn !== p.conn) return;
+    if (Number.isFinite(message?.level)) return Object.assign(reported, { level: message.level, time: Date.now() });
     p.baby = message;
     renderNight(message.night, true);
     if (message.microphone) p.lastMicrophone = Date.now();
@@ -55,8 +59,15 @@ function connectToBaby() {
 
 function openParentPeer() {
   const peer = parent_.peer = new Peer(peerOptions());
-  peer.on("open", () => { if (peer === parent_.peer && !isHealthy()) connectToBaby(); });
-  peer.on("error", e => console.warn("peer", e.type));
+  peer.on("open", () => { if (peer === parent_.peer && (!parent_.conn || !isHealthy())) connectToBaby(); });
+  peer.on("error", e => {
+    console.warn("peer", e.type);
+    if (DIRECT && peer === parent_.peer) parent_.attemptStarted = Date.now() - ATTEMPT_TIMEOUT_MS + 2000; // try again soon
+  });
+  // A lost signaling socket is the first sign of a network switch on iPhones.
+  peer.on("disconnected", () => {
+    if (peer === parent_.peer && age(parent_.attemptStarted) > ATTEMPT_TIMEOUT_MS) parent_.networkChangedAt = Date.now();
+  });
   // The baby device sends the media call once the data channel is open.
   peer.on("call", call => {
     if (call.peer !== parent_.roomId) return call.close();
@@ -70,8 +81,18 @@ function openParentPeer() {
       meterSource.connect(gate.delay);
       playRemote();
     });
-    call.answer();
+    call.answer(undefined, DIRECT ? { sdpTransform: saveAudioData } : {});
   });
+}
+
+// Beta mode: after a network switch, do not wait for the usual timeouts if the sound has stopped.
+function followNetworkChange() {
+  const p = parent_;
+  if (!DIRECT || age(p.networkChangedAt) > 30000 || age(p.lastAudio) < 2500 || age(p.attemptStarted) < 3000) return;
+  p.failedAttempts = 0;
+  p.peer?.destroy();
+  connectToBaby();
+  p.networkChangedAt = 0;
 }
 
 // Sound is played through Web Audio so it can be gated. The short delay
@@ -211,7 +232,7 @@ function renderParent(alarm) {
   const status = $("parentStatus");
   let detail = "";
   if (isHealthy()) {
-    setStatus(status, "Verbunden", "ok");
+    setStatus(status, p.link?.connected ? `Verbunden · ${routeName(p.link.local || p.baby.local)}` : "Verbunden", "ok");
   } else if (alarm) {
     const microphoneProblem = age(p.lastAudio) < FRESH_MS && p.baby.microphone === false;
     setStatus(status, microphoneProblem ? "Mikrofon ausgefallen" : "Verbindung verloren", "bad");
@@ -244,6 +265,8 @@ async function parentTick() {
   if (p.ended) return;
 
   if (p.conn?.open) p.conn.send({ ping: true });
+  sendWant();
+  followNetworkChange();
   if (p.peer) keepRegistered(p.peer);
   const direct = !$("remote").muted;
   if ($("remote").srcObject && ($("remote").paused || direct === (audioContext.state === "running"))) playRemote();
@@ -253,7 +276,7 @@ async function parentTick() {
     p.everConnected = true;
     p.silenced = false;
     p.failedAttempts = 0;
-  } else if (age(p.attemptStarted) > ATTEMPT_TIMEOUT_MS) {
+  } else if (age(p.attemptStarted) > ATTEMPT_TIMEOUT_MS || (DIRECT && p.lastAudio > p.attemptStarted)) {
     // Keep a working link when only the microphone is down.
     if (age(p.lastAudio) > FRESH_MS) connectToBaby();
   }
@@ -287,9 +310,11 @@ function startParent(roomId) {
   setupNightControls($("parentPanel"), change => {
     if (parent_.conn?.open) parent_.conn.send({ night: change });
   });
-  runMeter($("parentLevel"), updateGate);
+  runMeter($("parentLevel"), level => updateGate(mergeReportedLevel(level)));
+  setupDataSaving();
+  if (DIRECT) onNetworkChange(() => { parent_.networkChangedAt = Date.now(); });
   setupMotionWake($("remote"));
-  setupDirectCard($("parentPanel"), () => [parent_.call?.peerConnection, parent_.conn?.peerConnection]);
+  setupDirectCard($("parentPanel"), () => [{ target: parent_, connection: parent_.call?.peerConnection ?? parent_.conn?.peerConnection }]);
   connectToBaby();
   parentTick();
   every(TICK_MS, parentTick);

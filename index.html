@@ -32,8 +32,9 @@
   <main id="home" class="screen intro">
     <div class="hero" aria-hidden="true"><svg><use href="#i-moon"/></svg></div>
     <h1>Babyphone</h1>
-    <p class="lead">Ton und Bild direkt von Handy zu Handy, im selben WLAN.</p>
-    <p class="hint direct-note" hidden>Testmodus: Die Handys dürfen in verschiedenen Netzen sein, zum Beispiel WLAN und Mobilfunk. Das kostet Datenvolumen und klappt nicht in jedem Netz. Ein Google-Server (STUN) und das jeweils andere Handy sehen dabei die öffentliche IP-Adresse.</p>
+    <p class="lead wifi-note">Ton und Bild direkt von Handy zu Handy, im selben WLAN.</p>
+    <p class="lead direct-note" hidden>Ton und Bild direkt von Handy zu Handy, auch in verschiedenen Netzen.</p>
+    <p class="card hint direct-note" hidden><strong>Beta:</strong> Verbindungen außerhalb des gemeinsamen WLANs sind noch in Erprobung. Sie klappen nicht zwischen allen Netzen und verbrauchen Datenvolumen. Ein Google-Server (STUN) und das jeweils andere Handy sehen dabei die öffentliche IP-Adresse.</p>
     <ol class="steps">
       <li>Dieses Handy beim Baby aufstellen und starten.</li>
       <li>QR-Code mit der Kamera des Eltern-Handys scannen.</li>
@@ -41,6 +42,8 @@
     </ol>
     <button id="rejoin" class="filled large" hidden>Wieder mit Baby-Handy verbinden</button>
     <button id="startBaby" class="filled large">Beim Baby starten</button>
+    <a class="mode-link wifi-note" href="?direct">Nicht im selben WLAN? Unterwegs-Modus (Beta)</a>
+    <a class="mode-link direct-note" href="./" hidden>Zurück zum WLAN-Modus</a>
     <p class="hint">Kein Ersatz für Aufsicht: Die Übertragung kann jederzeit ausfallen.</p>
   </main>
 
@@ -48,7 +51,7 @@
     <div class="hero" aria-hidden="true"><svg><use href="#i-moon"/></svg></div>
     <h1>Eltern-Handy</h1>
     <p class="lead">Lautstärke aufdrehen und das Handy ans Ladekabel hängen.</p>
-    <p class="hint direct-note" hidden>Testmodus: Die Handys dürfen in verschiedenen Netzen sein, zum Beispiel WLAN und Mobilfunk. Das kostet Datenvolumen und klappt nicht in jedem Netz. Ein Google-Server (STUN) und das jeweils andere Handy sehen dabei die öffentliche IP-Adresse.</p>
+    <p class="card hint direct-note" hidden><strong>Beta:</strong> Verbindungen außerhalb des gemeinsamen WLANs sind noch in Erprobung. Sie klappen nicht zwischen allen Netzen und verbrauchen Datenvolumen. Ein Google-Server (STUN) und das jeweils andere Handy sehen dabei die öffentliche IP-Adresse.</p>
     <span class="spacer"></span>
     <button id="startParent" class="filled large">Verbinden</button>
     <p class="hint">Kein Ersatz für Aufsicht: Die Übertragung kann jederzeit ausfallen.</p>
@@ -159,9 +162,9 @@
     </fieldset>
   </section>
 
-  <!-- Test mode only, moved into the panel of the active role -->
+  <!-- Beta mode only, moved into the panel of the active role -->
   <section id="directCard" class="card" hidden>
-    <h2>Testmodus Direktverbindung</h2>
+    <h2>Verbindung (Beta)</h2>
     <dl>
       <dt>Verbindung</dt><dd id="directRoute"></dd>
       <dt>Erstmals verbunden nach</dt><dd id="directTime"></dd>

@@ -20,7 +20,7 @@
     <p class="reverse-block"><span>Telefon: +49 176 ACHT VIER VIER DREI DREI SECHS VIER ACHT</span><span>E-Mail: babyphone [at] kleinphilipp [.de]</span></p>
 
     <h2>Kamera und Mikrofon</h2>
-    <p>Kamera und Mikrofon werden nur auf dem Baby-Handy genutzt, und erst nachdem du dort gestartet und den Zugriff im Browser erlaubt hast. Ton und Bild werden verschlüsselt (WebRTC) im lokalen Netzwerk an die verbundenen Eltern-Handys übertragen. Bildaufhellung, Lautstärkemessung und Bewegungserkennung laufen ausschließlich auf den Geräten. Die Erlaubnis kannst du jederzeit in den Browser-Einstellungen zurücknehmen.</p>
+    <p>Kamera und Mikrofon werden nur auf dem Baby-Handy genutzt, und erst nachdem du dort gestartet und den Zugriff im Browser erlaubt hast. Ton und Bild werden verschlüsselt (WebRTC) im lokalen Netzwerk an die verbundenen Eltern-Handys übertragen, im Unterwegs-Modus auch über das Internet. Bildaufhellung, Lautstärkemessung und Bewegungserkennung laufen ausschließlich auf den Geräten. Die Erlaubnis kannst du jederzeit in den Browser-Einstellungen zurücknehmen.</p>
     <p>Wer den QR-Code oder Link kennt und im selben Netzwerk ist, kann sich verbinden. Gib ihn nur an Personen weiter, denen du vertraust. Mit „Neuer Code“ wird der alte ungültig. Informiere andere Personen im Raum über die Übertragung.</p>
 
     <h2>Hosting bei GitHub Pages</h2>
@@ -28,6 +28,10 @@
 
     <h2>Verbindungsaufbau über PeerJS</h2>
     <p>Damit sich die Handys finden, verbinden sie sich nach dem Start mit dem öffentlichen Vermittlungsserver des Open-Source-Projekts PeerJS (0.peerjs.com). Dabei werden die IP-Adresse, zufällig erzeugte Kennungen und technische Verbindungsdaten einschließlich der Netzwerkadressen der Handys übertragen, aber kein Ton und kein Bild. Die Verbindung zum Server bleibt während der Nutzung bestehen. Rechtsgrundlage ist Art. 6 Abs. 1 lit. f DSGVO. Das berechtigte Interesse ist der Aufbau der von dir gewünschten Verbindung. Der Server wird nicht vom Betreiber dieser Seite betrieben und kann außerhalb der EU stehen. Über die Speicherdauer dort liegen dem Betreiber keine Angaben vor. Mehr zum Projekt: <a href="https://peerjs.com" rel="noopener">peerjs.com</a>.</p>
+
+    <h2>Unterwegs-Modus (Beta)</h2>
+    <p>Nur wenn du den Unterwegs-Modus öffnest und dort startest, können sich die Handys auch über das Internet verbinden. Ton und Bild laufen dann verschlüsselt und direkt zwischen den Handys, nicht über einen Server. Dabei erfahren die Handys gegenseitig ihre öffentliche IP-Adresse. Um diese zu ermitteln, fragen sie einen STUN-Server von Google (stun.l.google.com), der dabei die IP-Adresse verarbeitet. Daten können in die USA übermittelt werden. Rechtsgrundlage ist Art. 6 Abs. 1 lit. f DSGVO. Das berechtigte Interesse ist der Aufbau der von dir gewünschten Verbindung. Mehr dazu in der <a href="https://policies.google.com/privacy?hl=de" rel="noopener">Datenschutzerklärung von Google</a>.</p>
+    <p>In diesem Modus kann sich jeder verbinden, der den QR-Code oder Link kennt, auch aus einem anderen Netzwerk.</p>
 
     <h2>Speicherung auf deinem Gerät</h2>
     <p>Im lokalen Speicher des Browsers liegen nur die zufälligen Verbindungskennungen, die zuletzt verbundene Baby-Station sowie deine Einstellungen für Lautstärke und Bewegung. Das ist für die gewünschte Funktion erforderlich (§ 25 Abs. 2 Nr. 2 TDDDG). Die Einträge bleiben, bis du die Websitedaten im Browser löschst. Es gibt keine Cookies, keine Werbung und keine Nutzungsanalyse durch den Betreiber.</p>

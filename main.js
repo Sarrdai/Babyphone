@@ -16,6 +16,7 @@
   };
   showStart();
   for (const note of document.querySelectorAll(".direct-note")) note.hidden = !DIRECT;
+  for (const note of document.querySelectorAll(".wifi-note")) note.hidden = DIRECT;
 
   // Opening another invite in a running tab only changes the hash.
   window.addEventListener("hashchange", () => {

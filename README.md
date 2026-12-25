@@ -9,9 +9,11 @@ Browser-based baby monitor (audio and video) for phones on the same Wi-Fi. Stati
 Media flows directly between the phones via WebRTC. The public PeerJS server (`0.peerjs.com`) is only used to
 set up connections. No STUN/TURN is configured, and candidates with public addresses are dropped.
 
-Experimental: open the page with `?direct` on the baby's phone to let phones in different networks connect
-(e.g. Wi-Fi and mobile data). This adds a public STUN server, allows public addresses, limits the video to 500 kbit/s and shows
-connection details. There is still no relay, so it does not work between all networks.
+Beta: "Unterwegs-Modus" on the start page (`?direct`) lets phones in different networks connect, e.g. over mobile data.
+It adds a public STUN server and allows public addresses. There is still no relay, so it does not work between all networks.
+The status shows whether the phones are connected by Wi-Fi or remotely, and network switches reconnect automatically.
+To save data, the baby's phone only sends video in the displayed size (small while the parent screen is dimmed, none if motion
+wake-up is off, too) and only sends sound above the volume threshold set on the parent phone.
 
 Each parent phone watches the received video for motion and wakes its dimmed screen when something moves.
 It dims again after a minute without motion, unless the phone was touched (can be switched off or adjusted under "Bewegung"). In a dark room this needs "Bild aufhellen".
