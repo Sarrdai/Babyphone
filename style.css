@@ -228,7 +228,9 @@ dialog p { color: var(--text-dim); margin-bottom: 1.25rem; }
 }
 @media (prefers-reduced-motion: reduce) { *, ::before { animation: none !important; transition: none !important; } }
 
-/* Test mode */
+/* Beta mode */
+dialog .code { color: var(--text); font-size: 2.5rem; font-weight: 700; letter-spacing: .2em; text-align: center; }
+.mode-link { padding: .75rem; color: var(--accent); text-align: center; }
 #directCard dl { display: grid; grid-template-columns: 1fr auto; gap: .5rem 1rem; margin: 0; font-size: .875rem; }
 #directCard dt { color: var(--text-dim); }
 #directCard dd { margin: 0; text-align: right; }

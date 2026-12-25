@@ -2,6 +2,7 @@
 
 const baby = {
   peer: null,
+  room: null,
   stream: null,
   receivers: new Map(), // connection -> { call, lastSeen }
   facingMode: "environment",
@@ -20,9 +21,12 @@ function loadRoom() {
   try { room = JSON.parse(localStorage.getItem(`${STORAGE_PREFIX}-room`)); } catch { /* corrupt or blocked storage */ }
   if (!room?.id || !room?.token) {
     room = { id: `baby-${randomId()}`, token: randomId() };
-    try { localStorage.setItem(`${STORAGE_PREFIX}-room`, JSON.stringify(room)); } catch { /* private mode */ }
+    saveRoom(room);
   }
   return room;
+}
+function saveRoom(room) {
+  try { localStorage.setItem(`${STORAGE_PREFIX}-room`, JSON.stringify(room)); } catch { /* private mode */ }
 }
 
 async function captureMedia() {
@@ -49,6 +53,7 @@ async function restartMedia() {
   try {
     baby.stream?.getTracks().forEach(t => t.stop());
     baby.stream = null;
+    baby.receivers.forEach(r => r.audio?.stop());
     baby.stream = await captureMedia();
     $("preview").srcObject = baby.stream;
     attachMeter(baby.stream);
@@ -66,7 +71,14 @@ function callReceiver(conn) {
   const receiver = baby.receivers.get(conn);
   if (!receiver || !baby.stream || !conn.open) return;
   receiver.call?.close();
-  receiver.call = baby.peer.call(conn.peer, outgoingStream());
+  const stream = outgoingStream();
+  receiver.call = baby.peer.call(conn.peer, DIRECT ? directStream(receiver, stream) : stream);
+}
+
+function addReceiver(conn) {
+  baby.receivers.set(conn, { call: null, lastSeen: Date.now() });
+  callReceiver(conn);
+  babyTick();
 }
 
 function dropReceiver(conn) {
@@ -74,24 +86,22 @@ function dropReceiver(conn) {
   if (!receiver) return;
   baby.receivers.delete(conn);
   receiver.call?.close();
+  receiver.audio?.stop();
   conn.close();
 }
 
 function openBabyPeer(room) {
   const peer = baby.peer = new Peer(room.id, peerOptions({ token: room.token }));
   peer.on("connection", conn => {
-    conn.on("open", () => {
-      baby.receivers.set(conn, { call: null, lastSeen: Date.now() });
-      callReceiver(conn);
-      babyTick();
-    });
+    conn.on("open", () => { if (!DIRECT) addReceiver(conn); }); // otherwise once approved
     conn.on("data", message => {
       const receiver = baby.receivers.get(conn);
-      if (!receiver) return;
+      if (!receiver) return DIRECT ? handleUnapproved(conn, message) : undefined;
       receiver.lastSeen = Date.now();
       if (message?.night) changeNight(message.night);
+      if (message?.want) applyWant(conn, message.want);
     });
-    conn.on("close", () => { dropReceiver(conn); babyTick(); });
+    conn.on("close", () => { forgetRequest(conn); dropReceiver(conn); babyTick(); });
     conn.on("error", () => dropReceiver(conn));
   });
   peer.on("error", e => console.warn("peer", e.type));
@@ -115,7 +125,7 @@ function babyTick() {
   renderNight(nightNow, true);
   baby.receivers.forEach((receiver, conn) => {
     if (Date.now() - receiver.lastSeen > RECEIVER_TIMEOUT_MS) return dropReceiver(conn);
-    if (conn.open) conn.send({ microphone, ...batteryState(), night: nightNow });
+    if (conn.open) conn.send({ microphone, ...batteryState(), night: nightNow, ...(DIRECT && { local: receiver.link?.local }) });
   });
 
   const count = baby.receivers.size;
@@ -137,13 +147,14 @@ async function startBaby() {
   $("baby").hidden = false;
   unlockAudio();
   keepAwake();
-  runMeter($("babyLevel"));
+  runMeter($("babyLevel"), gateReceivers);
   setupNightControls($("babyPanel"), changeNight);
   $("light").onclick = () => changeNight({ light: "off" });
   watchVideoSize($("preview"), $("babyStage"));
-  setupDirectCard($("babyPanel"), () => [...baby.receivers.values()].map(r => r.call?.peerConnection));
+  setupDirectCard($("babyPanel"), () => [...baby.receivers.values()].map(r => ({ target: r, connection: r.call?.peerConnection })));
 
-  const room = loadRoom();
+  const room = baby.room = loadRoom();
+  setupApproval();
   const link = `${location.origin}${PAGE}#${room.id}`;
   const qr = qrcode(0, "M");
   qr.addData(link);
@@ -154,7 +165,9 @@ async function startBaby() {
   guardLeaving();
   openBabyPeer(room);
   // The old signaling socket is dead after a network change; media connections are kept.
-  window.addEventListener("online", () => { if (!baby.peer.destroyed) baby.peer.disconnect(); });
+  const renewSignaling = () => { if (!baby.peer.destroyed) baby.peer.disconnect(); };
+  if (DIRECT) onNetworkChange(renewSignaling);
+  else window.addEventListener("online", renewSignaling);
   await restartMedia();
 
   setInterval(() => {
@@ -165,6 +178,8 @@ async function startBaby() {
     // The OS may end capture, e.g. after a phone call.
     if (document.visibilityState === "visible" && (!baby.stream || baby.stream.getTracks().some(t => t.readyState === "ended"))) restartMedia();
     tuneCamera();
+    if (DIRECT) baby.receivers.forEach(r => shapeVideo(r).catch(e => console.warn(e)));
+    approvalTick();
     babyTick();
   }, 2 * TICK_MS);
 

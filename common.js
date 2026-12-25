@@ -10,7 +10,7 @@ const every = (ms, callback) => sessionTimers.push(setInterval(callback, ms));
 // Override (e.g. { host: "192.168.0.5", port: 9000 }) to use a self-hosted peerjs-server.
 const SIGNALING = window.BABYPHONE_SIGNALING ?? {};
 
-// Experimental: with ?direct in the URL, phones in different networks may connect directly.
+// Beta: with ?direct in the URL, phones in different networks may connect directly.
 const DIRECT = new URLSearchParams(location.search).has("direct");
 const PAGE = location.pathname + (DIRECT ? "?direct" : "");
 // Separate pairing codes, so the one used at home is never reachable from the internet.
