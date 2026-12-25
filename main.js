@@ -15,6 +15,7 @@
     $("startParent").onclick = () => startParent(roomId);
   };
   showStart();
+  for (const note of document.querySelectorAll(".direct-note")) note.hidden = !DIRECT;
 
   // Opening another invite in a running tab only changes the hash.
   window.addEventListener("hashchange", () => {
@@ -22,7 +23,7 @@
     else reloadPage();
   });
   $("startBaby").onclick = startBaby;
-  $("endedHome").onclick = () => location.replace(location.pathname);
+  $("endedHome").onclick = () => location.replace(PAGE);
   $("leaveJoin").onclick = () => { location.hash = ""; };
 
   for (const id of ["babyDim", "parentDim"]) $(id).onclick = () => {

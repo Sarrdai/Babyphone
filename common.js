@@ -10,8 +10,15 @@ const every = (ms, callback) => sessionTimers.push(setInterval(callback, ms));
 // Override (e.g. { host: "192.168.0.5", port: 9000 }) to use a self-hosted peerjs-server.
 const SIGNALING = window.BABYPHONE_SIGNALING ?? {};
 
-// No STUN/TURN: media is never relayed.
-const peerOptions = extra => ({ ...SIGNALING, ...extra, config: { iceServers: [] } });
+// Experimental: with ?direct in the URL, phones in different networks may connect directly.
+const DIRECT = new URLSearchParams(location.search).has("direct");
+const PAGE = location.pathname + (DIRECT ? "?direct" : "");
+// Separate pairing codes, so the one used at home is never reachable from the internet.
+const STORAGE_PREFIX = DIRECT ? "babyphone-direct" : "babyphone";
+
+// No TURN: media is never relayed. STUN only tells a phone its own public address.
+const iceServers = DIRECT ? [{ urls: "stun:stun.l.google.com:19302" }] : [];
+const peerOptions = extra => ({ ...SIGNALING, ...extra, config: { iceServers } });
 
 // Without STUN, two devices could still meet over the internet via public IPv6.
 // Dropping remote candidates with public addresses keeps connections on the LAN.
@@ -24,6 +31,7 @@ function isLocalCandidate(line) {
 }
 
 (function restrictToLan() {
+  if (DIRECT) return;
   const proto = RTCPeerConnection.prototype;
   const { addIceCandidate, setRemoteDescription } = proto;
   proto.addIceCandidate = function (candidate, ...rest) {
