@@ -22,6 +22,8 @@ const parent_ = {
   baby: {},
   link: null,         // how the phones are connected, beta mode only
   networkChangedAt: 0,
+  approvalAt: 0,      // last time the baby device reported that it waits for confirmation
+  denied: false,
 };
 const ATTEMPT_TIMEOUT_MS = DIRECT ? 20000 : 10000; // probing paths across networks takes longer
 const NOT_FOUND_AFTER_MS = 2 * ATTEMPT_TIMEOUT_MS;
@@ -30,6 +32,7 @@ const FRESH_MS = 5000;
 
 function connectToBaby() {
   const p = parent_;
+  if (p.denied || isAwaitingApproval()) return; // reconnecting would ask again
   p.attemptStarted = Date.now();
   p.conn?.close();
   p.call?.close();
@@ -47,8 +50,14 @@ function connectToBaby() {
 
   const conn = p.conn = p.peer.connect(p.roomId, { serialization: "json", reliable: true });
   if (!conn) return;
+  if (DIRECT) conn.on("open", () => conn.send({ device: deviceId() }));
   conn.on("data", message => {
     if (conn !== p.conn) return;
+    if (message?.approval) return handleApproval(message.approval);
+    if (p.approvalAt) { // just confirmed, the call follows
+      p.approvalAt = 0;
+      p.attemptStarted = Date.now();
+    }
     if (Number.isFinite(message?.level)) return Object.assign(reported, { level: message.level, time: Date.now() });
     p.baby = message;
     renderNight(message.night, true);
@@ -238,6 +247,12 @@ function renderParent(alarm) {
     setStatus(status, microphoneProblem ? "Mikrofon ausgefallen" : "Verbindung verloren", "bad");
     detail = microphoneProblem ? "Das Mikrofon am Baby-Handy liefert keinen Ton. Bitte dort nachsehen."
       : "Kein Ton vom Baby-Handy. Die Verbindung wird neu aufgebaut.";
+  } else if (p.denied) {
+    setStatus(status, "Abgelehnt", "bad");
+    detail = "Dieses Handy wurde am Baby-Handy nicht zugelassen. Für einen neuen Versuch die Seite neu laden.";
+  } else if (isAwaitingApproval()) {
+    setStatus(status, "Warte auf Bestätigung");
+    detail = `Bitte einmalig am Baby-Handy bestätigen. Dort muss dieser Code stehen: ${approvalCode(deviceId())}`;
   } else if (!p.everConnected && age(p.startedAt) > NOT_FOUND_AFTER_MS) {
     setStatus(status, "Nicht gefunden", "bad");
     detail = DIRECT ? "Zwischen diesen Netzen ist vermutlich keine Direktverbindung möglich. Prüfe, ob die Seite auf dem Baby-Handy geöffnet ist. Sonst hilft ein Hotspot oder dasselbe WLAN."

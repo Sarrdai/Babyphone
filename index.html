@@ -187,6 +187,15 @@
     </form>
   </dialog>
 
+  <dialog id="confirmDevice">
+    <form method="dialog">
+      <h2>Neues Eltern-Handy zulassen?</h2>
+      <p>Es kann dann von überall zuhören und zusehen. Nur zulassen, wenn dort derselbe Code steht:</p>
+      <p id="deviceCode" class="code"></p>
+      <div class="row"><button class="plain" value="deny">Ablehnen</button><button class="filled" value="ok">Zulassen</button></div>
+    </form>
+  </dialog>
+
   <dialog id="confirmNewRoom">
     <form method="dialog">
       <h2>Neuen Code erzeugen?</h2>
@@ -203,6 +212,7 @@
   <script src="vendor/qrcode.js"></script>
   <script src="common.js"></script>
   <script src="direct.js"></script>
+  <script src="approval.js"></script>
   <script src="nightvision.js"></script>
   <script src="night.js"></script>
   <script src="baby.js"></script>

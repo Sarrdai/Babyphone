@@ -11,6 +11,7 @@ set up connections. No STUN/TURN is configured, and candidates with public addre
 
 Beta: "Unterwegs-Modus" on the start page (`?direct`) lets phones in different networks connect, e.g. over mobile data.
 It adds a public STUN server and allows public addresses. There is still no relay, so it does not work between all networks.
+Each parent phone has to be confirmed once on the baby's phone; "Neuer Code" revokes all confirmations.
 The status shows whether the phones are connected by Wi-Fi or remotely, and network switches reconnect automatically.
 To save data, the baby's phone only sends video in the displayed size (small while the parent screen is dimmed, none if motion
 wake-up is off, too) and only sends sound above the volume threshold set on the parent phone.

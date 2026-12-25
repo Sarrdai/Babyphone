@@ -2,6 +2,7 @@
 
 const baby = {
   peer: null,
+  room: null,
   stream: null,
   receivers: new Map(), // connection -> { call, lastSeen }
   facingMode: "environment",
@@ -20,9 +21,12 @@ function loadRoom() {
   try { room = JSON.parse(localStorage.getItem(`${STORAGE_PREFIX}-room`)); } catch { /* corrupt or blocked storage */ }
   if (!room?.id || !room?.token) {
     room = { id: `baby-${randomId()}`, token: randomId() };
-    try { localStorage.setItem(`${STORAGE_PREFIX}-room`, JSON.stringify(room)); } catch { /* private mode */ }
+    saveRoom(room);
   }
   return room;
+}
+function saveRoom(room) {
+  try { localStorage.setItem(`${STORAGE_PREFIX}-room`, JSON.stringify(room)); } catch { /* private mode */ }
 }
 
 async function captureMedia() {
@@ -71,6 +75,12 @@ function callReceiver(conn) {
   receiver.call = baby.peer.call(conn.peer, DIRECT ? directStream(receiver, stream) : stream);
 }
 
+function addReceiver(conn) {
+  baby.receivers.set(conn, { call: null, lastSeen: Date.now() });
+  callReceiver(conn);
+  babyTick();
+}
+
 function dropReceiver(conn) {
   const receiver = baby.receivers.get(conn);
   if (!receiver) return;
@@ -83,19 +93,15 @@ function dropReceiver(conn) {
 function openBabyPeer(room) {
   const peer = baby.peer = new Peer(room.id, peerOptions({ token: room.token }));
   peer.on("connection", conn => {
-    conn.on("open", () => {
-      baby.receivers.set(conn, { call: null, lastSeen: Date.now() });
-      callReceiver(conn);
-      babyTick();
-    });
+    conn.on("open", () => { if (!DIRECT) addReceiver(conn); }); // otherwise once approved
     conn.on("data", message => {
       const receiver = baby.receivers.get(conn);
-      if (!receiver) return;
+      if (!receiver) return DIRECT ? handleUnapproved(conn, message) : undefined;
       receiver.lastSeen = Date.now();
       if (message?.night) changeNight(message.night);
       if (message?.want) applyWant(conn, message.want);
     });
-    conn.on("close", () => { dropReceiver(conn); babyTick(); });
+    conn.on("close", () => { forgetRequest(conn); dropReceiver(conn); babyTick(); });
     conn.on("error", () => dropReceiver(conn));
   });
   peer.on("error", e => console.warn("peer", e.type));
@@ -147,7 +153,8 @@ async function startBaby() {
   watchVideoSize($("preview"), $("babyStage"));
   setupDirectCard($("babyPanel"), () => [...baby.receivers.values()].map(r => ({ target: r, connection: r.call?.peerConnection })));
 
-  const room = loadRoom();
+  const room = baby.room = loadRoom();
+  setupApproval();
   const link = `${location.origin}${PAGE}#${room.id}`;
   const qr = qrcode(0, "M");
   qr.addData(link);
@@ -172,6 +179,7 @@ async function startBaby() {
     if (document.visibilityState === "visible" && (!baby.stream || baby.stream.getTracks().some(t => t.readyState === "ended"))) restartMedia();
     tuneCamera();
     if (DIRECT) baby.receivers.forEach(r => shapeVideo(r).catch(e => console.warn(e)));
+    approvalTick();
     babyTick();
   }, 2 * TICK_MS);
 
