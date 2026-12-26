@@ -126,6 +126,13 @@ function unlockAudio() { // must run inside a user gesture
   audioContext.resume();
 }
 
+// An interrupted context may refuse to resume, a new one does not.
+function renewAudio() {
+  audioContext.close().catch(() => {});
+  audioContext = meterAnalyser = null;
+  unlockAudio();
+}
+
 let meterSource = null;
 let meterAnalyser = null;
 function attachMeter(stream) {
