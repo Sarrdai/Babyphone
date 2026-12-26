@@ -4,6 +4,7 @@ const baby = {
   peer: null,
   room: null,
   stream: null,
+  boost: null, // { source, stream } while the microphone is amplified here
   receivers: new Map(), // connection -> { call, lastSeen }
   facingMode: "environment",
   wantVideo: true,
@@ -12,6 +13,7 @@ const baby = {
   hadReceivers: false,
 };
 const RECEIVER_TIMEOUT_MS = 20000;
+const MICROPHONE_GAIN = 8; // +18 dB; the limiter's built-in make-up gain adds about 7 dB
 
 const randomId = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, "0")).join("");
 
@@ -46,6 +48,28 @@ async function captureMedia() {
   return navigator.mediaDevices.getUserMedia({ audio });
 }
 
+// iPhones have no automatic gain control without noise suppression, so quiet rooms would stay
+// below the meter's range. The limiter keeps loud crying from clipping.
+function boostMicrophone() {
+  baby.boost?.source.disconnect();
+  baby.boost = null;
+  const [track] = baby.stream.getAudioTracks();
+  if (!track || track.getSettings().autoGainControl === true) return;
+  try {
+    const source = audioContext.createMediaStreamSource(new MediaStream([track]));
+    const gain = new GainNode(audioContext, { gain: MICROPHONE_GAIN });
+    const limiter = new DynamicsCompressorNode(audioContext, { threshold: -12, knee: 0, ratio: 20, attack: 0.003, release: 0.25 });
+    const output = audioContext.createMediaStreamDestination();
+    source.connect(gain).connect(limiter).connect(output);
+    baby.boost = { source, stream: output.stream };
+  } catch (e) {
+    console.warn("Microphone boost unavailable", e);
+  }
+}
+
+// The sound receivers get and the meter shows.
+const outgoingAudio = () => (baby.boost?.stream ?? baby.stream).getAudioTracks();
+
 // (Re)starts capture and re-calls all receivers with the new stream.
 async function restartMedia() {
   if (baby.busy) return;
@@ -56,7 +80,8 @@ async function restartMedia() {
     baby.receivers.forEach(r => r.audio?.stop());
     baby.stream = await captureMedia();
     $("preview").srcObject = baby.stream;
-    attachMeter(baby.stream);
+    boostMicrophone();
+    attachMeter(baby.boost?.stream ?? baby.stream);
     applyBoost();
     baby.receivers.forEach((_, conn) => callReceiver(conn));
   } catch (e) {
@@ -109,7 +134,8 @@ function openBabyPeer(room) {
 
 const microphoneOk = () => {
   const track = baby.stream?.getAudioTracks()[0];
-  return Boolean(track && track.readyState === "live" && !track.muted);
+  // The amplified sound is silent while Web Audio is paused, which must raise the parents' alarm.
+  return Boolean(track && track.readyState === "live" && !track.muted) && (!baby.boost || audioContext.state === "running");
 };
 
 // Browsers that hide the battery state report "100 %, charging" as the spec default.

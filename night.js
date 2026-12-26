@@ -72,7 +72,7 @@ function applyBoost() {
 // The stream receivers get: camera video, or the amplified version of it.
 function outgoingStream() {
   const video = night.vision?.running ? night.vision.track : videoTrack();
-  return new MediaStream([...baby.stream.getAudioTracks(), ...(video ? [video] : [])]);
+  return new MediaStream([...outgoingAudio(), ...(video ? [video] : [])]);
 }
 
 function swapOutgoingVideo() {
