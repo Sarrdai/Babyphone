@@ -66,7 +66,10 @@
       <div class="overlay"><p id="babyStatus" class="chip" role="status"></p></div>
     </div>
     <div class="panel" id="babyPanel">
-      <p id="babyDetail" class="notice" hidden></p>
+      <div id="babyNotice" class="notice" hidden>
+        <p id="babyDetail"></p>
+        <button id="restartMicrophone">Mikrofon neu starten</button>
+      </div>
       <details id="pairing" class="card" open>
         <summary><svg class="icon"><use href="#i-plus"/></svg><span>Eltern-Handy verbinden</span><svg class="icon chevron"><use href="#i-chevron"/></svg></summary>
         <div id="qr" role="img" aria-label="QR-Code zum Verbinden"></div>
