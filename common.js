@@ -106,6 +106,16 @@ function wakeScreen() {
   if (document.fullscreenElement && !document.body.classList.contains("fullscreen")) document.exitFullscreen().catch(() => {});
 }
 
+// ---- Pause ----
+// Covers everything while paused. Coming back to the page ends the pause, so it cannot be forgotten.
+function showPause(on, text = "") {
+  $("dim").hidden = true;
+  $("paused").hidden = !on;
+  $("pausedText").textContent = text;
+  if (on) wakeLock?.release();
+  else keepAwake();
+}
+
 // ---- Screen ----
 let wakeLock = null;
 async function keepAwake() {
@@ -125,6 +135,16 @@ function unlockAudio() { // must run inside a user gesture
   audioContext ??= new AudioContext();
   audioContext.resume();
 }
+
+// After switching apps, iOS may report a running context although its clock stands still.
+const audioClock = { context: null, time: 0, stalled: 0 };
+function checkAudioClock() { // called periodically
+  const time = audioContext.currentTime;
+  const moving = audioContext !== audioClock.context || time > audioClock.time;
+  Object.assign(audioClock, { context: audioContext, time, stalled: moving ? 0 : audioClock.stalled + 1 });
+}
+const audioStalled = () => audioContext === audioClock.context && audioClock.stalled > 1;
+const audioRunning = () => audioContext.state === "running" && !audioStalled();
 
 // An interrupted context may refuse to resume, a new one does not.
 function renewAudio() {

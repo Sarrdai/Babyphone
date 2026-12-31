@@ -12,10 +12,13 @@ const parent_ = {
   startedAt: 0,
   packets: 0,
   lastAudio: 0,       // last time audio packets arrived
+  lastMessage: 0,     // last sign of life on the data channel
   lastMicrophone: 0,  // last time the baby device reported a working microphone
   everConnected: false,
   silenced: false,
   ended: false,
+  paused: false,      // by the user of this phone
+  babyPausedAt: 0,    // set while the baby device is paused, also after it went to the background
   failedAttempts: 0,
   lastTick: 0,
   resumedAt: 0,       // last return after the browser had suspended the page
@@ -32,7 +35,7 @@ const FRESH_MS = 5000;
 
 function connectToBaby() {
   const p = parent_;
-  if (p.denied || isAwaitingApproval()) return; // reconnecting would ask again
+  if (p.paused || p.denied || isAwaitingApproval()) return; // reconnecting would ask again
   p.attemptStarted = Date.now();
   p.conn?.close();
   p.call?.close();
@@ -58,12 +61,27 @@ function connectToBaby() {
       p.approvalAt = 0;
       p.attemptStarted = Date.now();
     }
+    p.lastMessage = Date.now();
     if (Number.isFinite(message?.level)) return Object.assign(reported, { level: message.level, time: Date.now() });
     p.baby = message;
+    followBabyPause(Boolean(message.paused));
     renderNight(message.night, true);
     if (message.microphone) p.lastMicrophone = Date.now();
   });
   conn.on("error", e => console.warn("connection", e.type));
+}
+
+function followBabyPause(paused) {
+  const p = parent_;
+  if (paused === Boolean(p.babyPausedAt)) return;
+  p.babyPausedAt = paused ? Date.now() : 0;
+  if (paused) {
+    p.call?.close();
+    p.call = null;
+    $("remote").srcObject = null; // a frozen picture would look like a live one
+  } else {
+    p.resumedAt = p.attemptStarted = Date.now(); // the new call follows
+  }
 }
 
 function openParentPeer() {
@@ -152,13 +170,40 @@ const lastRoom = {
 function resumeParent() {
   const p = parent_;
   if (p.ended || document.visibilityState !== "visible") return;
+  if (p.paused) return continueParent();
   if (age(p.lastTick) > FRESH_MS) p.resumedAt = Date.now();
   parentTick();
   setTimeout(() => {
-    if (p.ended || isHealthy() || age(p.attemptStarted) < 3000) return;
+    if (p.ended || p.paused || isHealthy() || age(p.attemptStarted) < 3000) return;
     p.peer?.destroy();
     connectToBaby();
   }, 1500);
+}
+
+// Disconnects, so neither sound nor alarm gets in the way of other apps.
+function pauseParent() {
+  const p = parent_;
+  p.paused = true;
+  stopAlarm();
+  p.peer?.destroy();
+  p.peer = p.conn = p.call = p.link = null;
+  if (document.pictureInPictureElement) document.exitPictureInPicture().catch(() => {});
+  $("remote").srcObject = null;
+  audioContext.suspend();
+  setFullscreen(false);
+  showPause(true, "Dieses Handy empfängt gerade keinen Ton und löst keinen Alarm aus.");
+}
+
+function continueParent() {
+  const p = parent_;
+  if (!p.paused) return;
+  p.paused = p.silenced = false;
+  p.resumedAt = p.startedAt = Date.now();
+  p.failedAttempts = 0;
+  showPause(false);
+  audioContext.resume();
+  connectToBaby();
+  parentTick();
 }
 
 function setupPictureInPicture() {
@@ -240,10 +285,15 @@ function renderParent(alarm) {
   const p = parent_;
   const status = $("parentStatus");
   let detail = "";
-  if (isHealthy()) {
+  const linked = age(p.lastMessage) < FRESH_MS;
+  if (p.babyPausedAt) {
+    const since = new Date(p.babyPausedAt).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" });
+    setStatus(status, `Baby-Handy pausiert seit ${since}`);
+    detail = "Das Baby wird gerade nicht überwacht. Es geht automatisch weiter, sobald die Seite auf dem Baby-Handy wieder geöffnet ist.";
+  } else if (isHealthy()) {
     setStatus(status, p.link?.connected ? `Verbunden · ${routeName(p.link.local || p.baby.local)}` : "Verbunden", "ok");
-  } else if (alarm) {
-    const microphoneProblem = age(p.lastAudio) < FRESH_MS && p.baby.microphone === false;
+  } else if (alarm || (linked && !p.everConnected && age(p.startedAt) > NOT_FOUND_AFTER_MS)) {
+    const microphoneProblem = linked && p.baby.microphone === false;
     setStatus(status, microphoneProblem ? "Mikrofon ausgefallen" : "Verbindung verloren", "bad");
     detail = microphoneProblem ? "Das Mikrofon am Baby-Handy liefert keinen Ton. Bitte dort nachsehen."
       : "Kein Ton vom Baby-Handy. Die Verbindung wird neu aufgebaut.";
@@ -274,10 +324,11 @@ function renderParent(alarm) {
 async function parentTick() {
   const p = parent_;
   p.lastTick = Date.now();
+  if (p.paused) return;
   keepAwake();
   if (audioContext.state !== "running") audioContext.resume();
   try { await measureAudio(); } catch (e) { console.warn(e); }
-  if (p.ended) return;
+  if (p.ended || p.paused) return;
 
   if (p.conn?.open) p.conn.send({ ping: true });
   sendWant();
@@ -292,13 +343,15 @@ async function parentTick() {
     p.silenced = false;
     p.failedAttempts = 0;
   } else if (age(p.attemptStarted) > ATTEMPT_TIMEOUT_MS || (DIRECT && p.lastAudio > p.attemptStarted)) {
-    // Keep a working link when only the microphone is down.
-    if (age(p.lastAudio) > FRESH_MS) connectToBaby();
+    // Keep a working link when only the microphone is down or the baby device is paused.
+    const working = p.babyPausedAt ? age(p.lastMessage) < FRESH_MS
+      : age(p.lastAudio) < FRESH_MS && age(p.lastMessage) < ATTEMPT_TIMEOUT_MS;
+    if (!working) connectToBaby();
   }
 
   $("pip").disabled = !$("remote").videoWidth;
 
-  const alarm = p.everConnected && !isHealthy() && age(p.resumedAt) > ALARM_AFTER_MS
+  const alarm = p.everConnected && !p.babyPausedAt && !isHealthy() && age(p.resumedAt) > ALARM_AFTER_MS
     && (age(p.lastAudio) > ALARM_AFTER_MS || age(p.lastMicrophone) > ALARM_AFTER_MS);
   if (alarm && !p.silenced) {
     $("dim").hidden = true;
@@ -336,6 +389,8 @@ function startParent(roomId) {
 
   setupPictureInPicture();
   document.addEventListener("visibilitychange", resumeParent);
+  $("pauseParent").onclick = pauseParent;
+  $("resume").onclick = continueParent;
   $("unblock").onclick = () => { unlockAudio(); playRemote(); };
   $("silence").onclick = silenceAlarm;
   $("testAlarm").onclick = () => { beep(); navigator.vibrate?.(500); };

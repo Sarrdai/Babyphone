@@ -23,5 +23,11 @@ It dims again after a minute without motion, unless the phone was touched (can b
 Turning the screen off during a session raises the alarm. It starts softly and reaches full volume after 5 seconds. It can be silenced with the pause button on the lock
 screen or a headset. Web pages cannot react to the volume keys.
 
+Both phones have a "Pause" button for using other apps. On the baby's phone it releases camera and microphone and is passed on to the
+parents, whose phones show it instead of raising the alarm. On a parent phone it stops sound and alarm there only.
+Coming back to the page ends the pause.
+
+iPhones stop music from other apps while a web page uses the microphone. Music on a separate speaker (e.g. Spotify Connect) is not affected.
+
 Limits: keep the page in the foreground with the screen on, and keep both phones charging.
 This is not a certified baby monitor.

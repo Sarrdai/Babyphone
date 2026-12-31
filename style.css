@@ -171,6 +171,10 @@ input[role=switch]:disabled { opacity: .38; }
 #light { position: fixed; z-index: 5; inset: 0; background: #000; }
 #lightFill { height: 100%; }
 
+/* Pause, above the night screen and the screen light */
+#paused { position: fixed; z-index: 6; inset: 0; overflow: auto; background: var(--bg); }
+#paused .intro { min-height: 100dvh; }
+
 /* Pairing */
 summary { display: flex; align-items: center; gap: .75rem; font-weight: 600; cursor: pointer; list-style: none; min-height: 2rem; }
 summary::-webkit-details-marker { display: none; }
