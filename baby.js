@@ -12,9 +12,13 @@ const baby = {
   battery: null,
   hadReceivers: false,
   microphoneSince: 0, // last time the microphone worked or was restarted
+  restartedAt: 0,
+  paused: false,
+  hiddenAt: 0,
 };
 const RECEIVER_TIMEOUT_MS = 20000;
 const MICROPHONE_RETRY_MS = 10000;
+const HIDDEN_RENEW_MS = 5000;
 const MICROPHONE_GAIN = 8; // +18 dB; the limiter's built-in make-up gain adds about 7 dB
 
 const randomId = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, "0")).join("");
@@ -74,13 +78,16 @@ const outgoingAudio = () => (baby.boost?.stream ?? baby.stream).getAudioTracks()
 
 // (Re)starts capture and re-calls all receivers with the new stream.
 async function restartMedia() {
-  if (baby.busy) return;
+  if (baby.busy || baby.paused) return;
   baby.busy = true;
   try {
     baby.stream?.getTracks().forEach(t => t.stop());
     baby.stream = null;
     baby.receivers.forEach(r => r.audio?.stop());
-    baby.stream = await captureMedia();
+    const stream = await captureMedia();
+    if (baby.paused) return stream.getTracks().forEach(t => t.stop());
+    baby.stream = stream;
+    if (audioContext.state !== "running") audioContext.resume(); // iOS allows this without a tap only while capturing
     $("preview").srcObject = baby.stream;
     boostMicrophone();
     attachMeter(baby.boost?.stream ?? baby.stream);
@@ -95,9 +102,9 @@ async function restartMedia() {
 }
 
 function restartMicrophone() {
-  if (baby.busy) return;
-  baby.microphoneSince = Date.now();
-  if (audioContext.state !== "running") renewAudio();
+  if (baby.busy || baby.paused) return;
+  baby.microphoneSince = baby.restartedAt = Date.now();
+  if (!audioRunning()) renewAudio();
   restartMedia();
 }
 
@@ -105,7 +112,55 @@ function restartMicrophone() {
 // track and does not always give it back, so capture has to be started again.
 function recoverMicrophone() {
   if (microphoneOk() || baby.busy) baby.microphoneSince = Date.now();
-  else if (document.visibilityState === "visible" && Date.now() - baby.microphoneSince > MICROPHONE_RETRY_MS) restartMicrophone();
+  else if (document.visibilityState !== "visible") return;
+  // Stalled Web Audio does not recover by itself, so the first restart does not wait.
+  else if (age(audioStalled() ? baby.restartedAt : baby.microphoneSince) > MICROPHONE_RETRY_MS) restartMicrophone();
+}
+
+// The old signaling socket may be dead without notice; media connections are kept.
+function renewSignaling() {
+  if (baby.peer.destroyed) return;
+  baby.peer.disconnect();
+  keepRegistered(baby.peer);
+}
+
+// Releases camera, microphone and audio output for other apps. Parents are told first, because
+// the browser may suspend the page as soon as it is in the background.
+function pauseBaby() {
+  if (baby.paused) return;
+  baby.paused = true;
+  babyTick();
+  baby.stream?.getTracks().forEach(t => t.stop());
+  baby.stream = $("preview").srcObject = null;
+  baby.boost?.source.disconnect();
+  baby.boost = null;
+  night.torch = false;
+  applyBoost();
+  baby.receivers.forEach(receiver => {
+    receiver.audio?.stop();
+    receiver.call?.close();
+    receiver.call = null;
+  });
+  audioContext.suspend();
+  showPause(true, "Das Baby wird gerade nicht überwacht. Die Eltern-Handys zeigen die Pause an und lösen keinen Alarm aus.");
+}
+
+function resumeBaby() {
+  if (!baby.paused) return;
+  baby.paused = false;
+  showPause(false);
+  renewAudio();
+  restartMedia();
+  babyTick();
+}
+
+function babyVisibilityChanged() {
+  if (document.visibilityState !== "visible") {
+    baby.hiddenAt = Date.now();
+    return;
+  }
+  if (age(baby.hiddenAt) > HIDDEN_RENEW_MS) renewSignaling();
+  resumeBaby();
 }
 
 function callReceiver(conn) {
@@ -150,8 +205,8 @@ function openBabyPeer(room) {
 
 const microphoneOk = () => {
   const track = baby.stream?.getAudioTracks()[0];
-  // The amplified sound is silent while Web Audio is paused, which must raise the parents' alarm.
-  return Boolean(track && track.readyState === "live" && !track.muted) && (!baby.boost || audioContext.state === "running");
+  // The amplified sound is silent while Web Audio stands still, which must raise the parents' alarm.
+  return Boolean(track && track.readyState === "live" && !track.muted) && (!baby.boost || audioRunning());
 };
 
 // Browsers that hide the battery state report "100 %, charging" as the spec default.
@@ -167,7 +222,7 @@ function babyTick() {
   renderNight(nightNow, true);
   baby.receivers.forEach((receiver, conn) => {
     if (Date.now() - receiver.lastSeen > RECEIVER_TIMEOUT_MS) return dropReceiver(conn);
-    if (conn.open) conn.send({ microphone, ...batteryState(), night: nightNow, ...(DIRECT && { local: receiver.link?.local }) });
+    if (conn.open) conn.send({ microphone, paused: baby.paused, ...batteryState(), night: nightNow, ...(DIRECT && { local: receiver.link?.local }) });
   });
 
   const count = baby.receivers.size;
@@ -175,14 +230,15 @@ function babyTick() {
   if (Boolean(count) !== baby.hadReceivers) $("pairing").open = !count;
   baby.hadReceivers = Boolean(count);
 
-  const missing = !microphone && !baby.busy;
+  const missing = !microphone && !baby.busy && !baby.paused;
   $("babyNotice").hidden = !missing;
   if (missing) {
     $("babyDetail").textContent = baby.stream
       ? "Eine andere App oder die Sprachsuche hat das Mikrofon übernommen. Es wird automatisch neu gestartet."
       : "Bitte den Zugriff auf das Mikrofon in den Browser-Einstellungen erlauben.";
   }
-  if (missing) setStatus($("babyStatus"), "Mikrofon nicht verfügbar", "bad");
+  if (baby.paused) setStatus($("babyStatus"), "Pausiert");
+  else if (missing) setStatus($("babyStatus"), "Mikrofon nicht verfügbar", "bad");
   else if (count) setStatus($("babyStatus"), `Sendet an ${count} Empfänger`, "ok");
   else if (baby.peer.open) setStatus($("babyStatus"), "Warte auf Eltern-Handy");
   else setStatus($("babyStatus"), "Verbinde …");
@@ -210,24 +266,29 @@ async function startBaby() {
   navigator.getBattery?.().then(b => { baby.battery = b; });
   guardLeaving();
   openBabyPeer(room);
-  // The old signaling socket is dead after a network change; media connections are kept.
-  const renewSignaling = () => { if (!baby.peer.destroyed) baby.peer.disconnect(); };
   if (DIRECT) onNetworkChange(renewSignaling);
   else window.addEventListener("online", renewSignaling);
+  document.addEventListener("visibilitychange", babyVisibilityChanged);
+  // iOS may insist on a tap before Web Audio starts again.
+  document.addEventListener("click", () => { if (!baby.paused && audioContext.state !== "running") audioContext.resume(); });
+  $("pauseBaby").onclick = pauseBaby;
+  $("resume").onclick = resumeBaby;
   await restartMedia();
 
   setInterval(() => {
-    keepAwake();
-    if (audioContext.state !== "running") audioContext.resume();
     if (baby.peer.destroyed) openBabyPeer(room);
     else keepRegistered(baby.peer);
+    approvalTick();
+    babyTick();
+    if (baby.paused) return;
+    keepAwake();
+    if (audioContext.state !== "running") audioContext.resume();
+    checkAudioClock();
     // The OS may end capture, e.g. after a phone call.
     if (document.visibilityState === "visible" && (!baby.stream || baby.stream.getTracks().some(t => t.readyState === "ended"))) restartMedia();
     recoverMicrophone();
     tuneCamera();
     if (DIRECT) baby.receivers.forEach(r => shapeVideo(r).catch(e => console.warn(e)));
-    approvalTick();
-    babyTick();
   }, 2 * TICK_MS);
 
   $("restartMicrophone").onclick = restartMicrophone;

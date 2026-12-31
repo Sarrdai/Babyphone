@@ -26,6 +26,7 @@
       <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
       <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
       <symbol id="i-power" viewBox="0 0 24 24"><path d="M12 3.5v8M7 6.8a7.5 7.5 0 1 0 10 0"/></symbol>
+      <symbol id="i-pause" viewBox="0 0 24 24"><path d="M8.5 5v14M15.5 5v14"/></symbol>
     </defs>
   </svg>
 
@@ -87,6 +88,7 @@
     <nav class="dock" aria-label="Steuerung">
       <button id="switchCamera"><i><svg class="icon"><use href="#i-flip"/></svg></i><span>Kamera wechseln</span></button>
       <button id="toggleVideo"><i><svg class="icon"><use href="#i-video"/></svg></i><span>Video aus</span></button>
+      <button id="pauseBaby"><i><svg class="icon"><use href="#i-pause"/></svg></i><span>Pause</span></button>
       <button id="babyDim" class="accent"><i><svg class="icon"><use href="#i-moon"/></svg></i><span>Abdunkeln</span></button>
     </nav>
   </main>
@@ -130,6 +132,7 @@
     </div>
     <nav class="dock" aria-label="Steuerung">
       <button id="endParent"><i><svg class="icon"><use href="#i-power"/></svg></i><span>Beenden</span></button>
+      <button id="pauseParent"><i><svg class="icon"><use href="#i-pause"/></svg></i><span>Pause</span></button>
       <button id="fullscreen"><i><svg class="icon"><use href="#i-expand"/></svg></i><span>Vollbild</span></button>
       <button id="pip" hidden><i><svg class="icon"><use href="#i-pip"/></svg></i><span>Bild im Bild</span></button>
       <button id="testAlarm"><i><svg class="icon"><use href="#i-bell"/></svg></i><span>Alarm testen</span></button>
@@ -208,6 +211,16 @@
   </dialog>
 
   <div id="dim" hidden><div id="dimContent"><time id="dimClock"></time><p id="dimText"></p><p class="dim-hint">Tippen zum Aufwecken</p></div></div>
+
+  <div id="paused" role="dialog" aria-modal="true" aria-labelledby="pausedTitle" hidden>
+    <div class="intro">
+      <div class="hero" aria-hidden="true"><svg><use href="#i-pause"/></svg></div>
+      <h1 id="pausedTitle">Pausiert</h1>
+      <p id="pausedText" class="lead"></p>
+      <p class="hint">Du kannst jetzt in andere Apps wechseln. Sobald du hierher zurückkommst, endet die Pause von selbst.</p>
+      <button id="resume" class="filled large">Fortsetzen</button>
+    </div>
+  </div>
 
   <div id="light" hidden><div id="lightFill"></div></div>
 

@@ -202,7 +202,7 @@ function gateReceivers(level) {
   if (!DIRECT) return;
   baby.receivers.forEach((receiver, conn) => {
     const { threshold = 0, audio } = receiver;
-    const measuring = audioContext.state === "running";
+    const measuring = audioRunning();
     if (!threshold || !measuring || level >= threshold - GATE_MARGIN) receiver.lastLoud = Date.now();
     const open = Date.now() - (receiver.lastLoud ?? 0) < GATE_HOLD_MS;
     if (audio && audio.enabled !== open) audio.enabled = open;
