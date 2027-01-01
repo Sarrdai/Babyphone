@@ -20,7 +20,7 @@ Each parent phone watches the received video for motion and wakes its dimmed scr
 It dims again after a minute without motion, unless the phone was touched (can be switched off or adjusted under "Bewegung"). In a dark room this needs "Bild aufhellen".
 
 "Beenden" on the parent phone ends the session. Closing the tab may not: the browser can keep it alive for a while.
-Turning the screen off during a session raises the alarm. It starts softly and reaches full volume after 5 seconds. It can be silenced with the pause button on the lock
+Turning the screen off during a session raises the alarm. It starts very softly and reaches full volume after 30 seconds. It can be silenced with the pause button on the lock
 screen or a headset. Web pages cannot react to the volume keys.
 
 Both phones have a "Pause" button for using other apps. On the baby's phone it releases camera and microphone and is passed on to the

@@ -9,12 +9,12 @@ const alarmSound = {
   startedAt: 0,
   lastPosition: -1,
 };
-const ALARM_SECONDS = 66; // Chrome shows no media controls for sounds of 5 s or less
+const ALARM_SECONDS = 90; // leaves slack for late ticks; Chrome shows no media controls for sounds of 5 s or less
 const REWIND_SECONDS = 30; // the full alarm repeats by jumping back, so the soft start is not heard again
-const SOFT_SECONDS = 5;
-const SOFT_LEVEL = 0.3; // sounds about half as loud
+const SOFT_SECONDS = 30;
+const SOFT_LEVEL = 0.03; // about -30 dB, so it rises by 1 dB per second
 
-// Single short tones at first, louder every second, then the full two-tone alarm.
+// Single short tones at first, slightly louder every second, then the full two-tone alarm.
 function alarmStage(seconds) {
   const step = Math.floor(seconds);
   return step < SOFT_SECONDS
