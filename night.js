@@ -24,6 +24,7 @@ function nightState() {
     torch: night.torch,
     light: night.light,
     lightLevel: night.lightLevel,
+    frontCamera: baby.wantVideo && baby.facingMode === "user",
     canBoost: Boolean(track) && !night.visionFailed,
     canTorch: Boolean(cameraCapabilities(track).torch) && !(night.camera?.track === track && night.camera.torchFailed),
   };
@@ -173,6 +174,7 @@ function renderNight(state, enabled) {
   $("nightTorch").disabled = !state.canTorch;
   $("torchHint").textContent = state.canTorch
     ? "Sehr hell. Nicht direkt auf das Baby richten."
+    : state.frontCamera ? "Geht nur mit der Rückkamera. Für indirektes Licht: Rückkamera zum Baby richten und das Bildschirmlicht einschalten."
     : "Nicht verfügbar. Braucht die Rückkamera, eingeschaltetes Video und einen passenden Browser.";
   const lightOn = state.light !== "off";
   $("nightLight").checked = lightOn;
